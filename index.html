@@ -1187,7 +1187,7 @@ function renderCurrentPlayer(){
     const tn=teamsData[top[0]]?.name||top[0].toUpperCase();
     document.getElementById('auc-leading-tag').innerHTML=`<span class="leading-team">🏆 ${tn}</span>`;
   } else {
-    document.getElementById('auc-current-bid').textContent='₹'+auc.basePrice;
+    document.getElementById('auc-current-bid').textContent='—';   // updates to the base price once a team takes it
     document.getElementById('auc-leading-tag').innerHTML=`<span class="no-bid-tag">NO BID YET</span>`;
   }
 
@@ -1232,7 +1232,8 @@ function renderBidButtons(auc,top){
   if(!top){
     const base=+(+auc.basePrice).toFixed(2);
     const dis=base>myPurse?'disabled':'';
-    html+=`<button class="bid-btn" ${dis} onclick="placeBid(${base})" style="min-width:150px;border-color:var(--green);color:var(--green);">OPENING BID<br><span style="font-size:13px;color:var(--text)">₹${base}</span></button>`;
+    html+=`<button class="bid-btn" ${dis} onclick="placeBid(${base})" style="min-width:190px;padding:14px 22px;border-color:var(--green);color:var(--green);">BASE PRICE<br><span style="font-size:20px;color:var(--text)">₹${base}</span></button>`;
+    html+=`<div style="width:100%;font-size:11px;letter-spacing:1px;color:var(--muted);margin-top:4px;">Other bid options unlock once a team takes the base price — only one team can.</div>`;
     document.getElementById('bid-buttons').innerHTML=html;
     return;
   }
@@ -1282,7 +1283,21 @@ async function placeBid(amount){
     renderCurrentPlayer(); renderBidsTable();
   } else {
     const newTimerEnd=Date.now()+TIMER_SECS*1000;
-    await db.ref('/auction/bids/'+currentUser).set(amount);
+    // Atomic: the first bid must be the base price button (only one team can take it); later bids must beat the highest bid
+    const base=auctionState.basePrice;
+    let res;
+    try{
+      res=await db.ref('/auction/bids').transaction(cur=>{
+        cur=cur||{};
+        const vals=Object.values(cur);
+        const top=vals.length?Math.max(...vals):null;
+        if(top===null){ if(amount<base) return; }
+        else if(amount<=top) return;
+        cur[currentUser]=amount;
+        return cur;
+      });
+    }catch(e){ toast('⚠️ Bid failed — check connection','red'); console.error(e); return; }
+    if(!res.committed){ toast('Someone just bid first — bid higher','red'); return; }
     await db.ref('/auction/timerEnd').set(newTimerEnd);
   }
   const teamName = teamsData[currentUser]?.name || currentUser.toUpperCase();
