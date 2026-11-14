@@ -5,8 +5,31 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>IPL Mega Auction</title>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Rajdhani:wght@400;500;600;700&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
-<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+<script>
+// Loads the Firebase SDK with fallbacks (some preview windows block gstatic.com but allow other CDNs)
+(function(){
+  var SOURCES=[['https://www.gstatic.com/firebasejs/9.22.2/','.js'],['https://cdn.jsdelivr.net/npm/firebase@9.22.2/','.js'],['https://unpkg.com/firebase@9.22.2/','.js'],['https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/','.min.js']];
+  var pending=null;
+  function load(src){return new Promise(function(res,rej){var s=document.createElement('script');s.src=src;s.onload=res;s.onerror=function(){rej(new Error('load failed: '+src));};document.head.appendChild(s);});}
+  function ready(){return !!(window.firebase&&window.firebase.database);}
+  window.ensureFirebase=function(){
+    if(ready()) return Promise.resolve(true);
+    if(pending) return pending;
+    pending=(async function(){
+      for(var i=0;i<SOURCES.length;i++){
+        try{
+          if(!(window.firebase&&window.firebase.initializeApp)) await load(SOURCES[i][0]+'firebase-app-compat'+SOURCES[i][1]);
+          await load(SOURCES[i][0]+'firebase-database-compat'+SOURCES[i][1]);
+          if(ready()) return true;
+        }catch(e){ console.warn(e.message); }
+      }
+      return false;
+    })().then(function(ok){ if(!ok) pending=null; return ok; });
+    return pending;
+  };
+  window.ensureFirebase();
+})();
+</script>
 <style>
 :root {
   --gold:#FFB800; --gold-light:#FFD860; --dark:#0a0a0f;
@@ -312,6 +335,41 @@ h1{font-family:'Bebas Neue',sans-serif;font-size:clamp(32px,6vw,64px);letter-spa
 .end-season-btn:hover{opacity:.85;}
 #end-season-modal{display:none;position:fixed;inset:0;z-index:10001;background:rgba(0,0,0,.92);align-items:center;justify-content:center;}
 
+/* PLAYER PHOTO / ANNOUNCEMENT REVEAL */
+.pl-photo{width:96px;height:96px;border-radius:50%;flex-shrink:0;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;border:3px solid var(--gold);box-shadow:0 0 22px rgba(255,184,0,.45);animation:photoFloat 3.2s ease-in-out infinite;}
+.pl-photo img{width:100%;height:100%;object-fit:cover;display:block;}
+.pl-avatar{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-family:'Bebas Neue',sans-serif;letter-spacing:2px;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.45);font-size:38px;}
+@keyframes photoFloat{0%,100%{transform:translateY(0);}50%{transform:translateY(-5px);}}
+#announce-overlay{display:none;position:fixed;inset:0;z-index:8889;align-items:center;justify-content:center;text-align:center;cursor:pointer;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 38%,rgba(255,184,0,.22),rgba(6,6,12,.96) 62%),rgba(0,0,0,.92);}
+#announce-overlay.show{display:flex;animation:anFade .35s ease;}
+@keyframes anFade{from{opacity:0;}to{opacity:1;}}
+.an-inner{position:relative;z-index:2;padding:20px;}
+.an-tag{font-family:'Orbitron',monospace;font-size:13px;letter-spacing:7px;color:var(--gold);margin-bottom:22px;animation:anUp .6s .05s both;}
+.an-photo-wrap{position:relative;width:min(300px,62vw);height:min(300px,62vw);margin:0 auto 24px;animation:anPop .8s cubic-bezier(.34,1.56,.64,1) both;}
+.an-ring{position:absolute;inset:-14px;border-radius:50%;background:conic-gradient(from 0deg,var(--gold),#ff6b00,transparent 40%,var(--gold-light),transparent 75%,var(--gold));animation:anSpin 4s linear infinite;-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 7px),#000 calc(100% - 6px));mask:radial-gradient(farthest-side,transparent calc(100% - 7px),#000 calc(100% - 6px));}
+.an-photo{position:absolute;inset:0;border-radius:50%;overflow:hidden;box-shadow:0 0 70px rgba(255,184,0,.45),0 0 0 4px rgba(255,184,0,.25);animation:photoFloat 3.2s ease-in-out infinite;}
+.an-photo img{width:100%;height:100%;object-fit:cover;display:block;}
+.an-photo .pl-avatar{font-size:clamp(70px,18vw,120px);}
+.an-flag{position:absolute;right:-6px;bottom:6px;width:62px;height:62px;border-radius:50%;background:var(--card-bg);border:3px solid var(--gold);display:flex;align-items:center;justify-content:center;font-size:32px;z-index:3;animation:anPop .8s .35s cubic-bezier(.34,1.56,.64,1) both;}
+@keyframes anSpin{to{transform:rotate(360deg);}}
+@keyframes anPop{from{transform:scale(.3);opacity:0;}to{transform:scale(1);opacity:1;}}
+@keyframes anUp{from{transform:translateY(24px);opacity:0;}to{transform:none;opacity:1;}}
+.an-name{font-family:'Bebas Neue',sans-serif;font-size:clamp(40px,9vw,84px);letter-spacing:5px;line-height:1;background:linear-gradient(100deg,#fff 20%,var(--gold-light) 40%,#fff 60%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:anUp .7s .3s both,anShine 2.6s 1s infinite linear;}
+@keyframes anShine{to{background-position:-220% 0;}}
+.an-meta{font-size:15px;letter-spacing:3px;color:var(--muted);margin-top:8px;text-transform:uppercase;animation:anUp .7s .45s both;}
+.an-base{display:inline-flex;flex-direction:column;align-items:center;margin-top:22px;padding:12px 34px;border-radius:16px;background:rgba(255,184,0,.1);border:1px solid rgba(255,184,0,.45);animation:anUp .7s .6s both;}
+.an-base span{font-size:10px;letter-spacing:4px;color:var(--muted);}
+.an-base b{font-family:'Bebas Neue',sans-serif;font-size:clamp(40px,8vw,64px);color:var(--gold);letter-spacing:3px;line-height:1.05;font-weight:400;}
+.an-hint{margin-top:18px;font-size:10px;letter-spacing:3px;color:rgba(255,255,255,.25);}
+.an-spark{position:absolute;bottom:-12px;width:7px;height:7px;border-radius:50%;background:var(--gold);opacity:0;animation:anRise linear infinite;box-shadow:0 0 10px var(--gold);}
+@keyframes anRise{0%{transform:translateY(0) scale(.6);opacity:0;}15%{opacity:.9;}100%{transform:translateY(-105vh) scale(1.2);opacity:0;}}
+.admin-photo-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:7px;}
+.admin-photo-row .pl-photo{width:46px;height:46px;border-width:2px;animation:none;box-shadow:none;}
+.admin-photo-row .pl-avatar{font-size:18px;}
+.photo-file-btn{background:var(--card-bg);border:1px dashed var(--border);color:var(--gold);border-radius:8px;padding:8px 12px;font-size:12px;font-weight:700;cursor:pointer;letter-spacing:1px;white-space:nowrap;}
+.photo-file-btn:hover{border-color:var(--gold);}
+
 @media(max-width:600px){
   .player-grid{grid-template-columns:1fr 1fr;}
   .tab{padding:8px 10px;font-size:10px;letter-spacing:1px;}
@@ -351,6 +409,22 @@ h1{font-family:'Bebas Neue',sans-serif;font-size:clamp(32px,6vw,64px);letter-spa
   <div style="animation:popIn .4s cubic-bezier(.34,1.56,.64,1)">
     <div style="font-family:'Bebas Neue',sans-serif;font-size:90px;letter-spacing:8px;color:var(--red);line-height:1;text-shadow:0 0 60px rgba(255,68,68,.4);">UNSOLD</div>
     <div style="font-family:'Bebas Neue',sans-serif;font-size:34px;color:var(--muted);letter-spacing:3px;" id="uo-player"></div>
+  </div>
+</div>
+
+<!-- PLAYER ANNOUNCEMENT REVEAL (shown to everyone when the admin announces a player) -->
+<div id="announce-overlay" onclick="hideAnnounce()">
+  <div class="an-inner">
+    <div class="an-tag">🎤 NOW ON AUCTION</div>
+    <div class="an-photo-wrap">
+      <div class="an-ring"></div>
+      <div class="an-photo" id="an-photo"></div>
+      <div class="an-flag" id="an-flag"></div>
+    </div>
+    <div class="an-name" id="an-name"></div>
+    <div class="an-meta" id="an-meta"></div>
+    <div class="an-base"><span>BASE PRICE</span><b id="an-base"></b></div>
+    <div class="an-hint">TAP ANYWHERE TO CLOSE</div>
   </div>
 </div>
 
@@ -424,6 +498,13 @@ h1{font-family:'Bebas Neue',sans-serif;font-size:clamp(32px,6vw,64px);letter-spa
             </select>
             <select class="admin-select" id="admin-player-select"></select>
             <input class="admin-input" id="admin-base-price" type="number" step="0.05" placeholder="Base price (e.g. 0.6)"/>
+            <div class="admin-box-title" style="margin-top:6px;">Player photo (optional — shown to everyone)</div>
+            <div class="admin-photo-row">
+              <div class="pl-photo" id="admin-photo-preview"></div>
+              <label class="photo-file-btn">📷 UPLOAD PHOTO<input type="file" id="admin-photo-file" accept="image/*" style="display:none;" onchange="onAdminPhotoFile(this)"/></label>
+              <button class="admin-btn btn-gray" style="margin:0;padding:7px 12px;font-size:12px;" onclick="adminRemovePhoto()">✕ REMOVE SAVED</button>
+            </div>
+            <input class="admin-input" id="admin-photo-url" type="text" placeholder="…or paste an image link (https://…)" oninput="onAdminPhotoUrl()"/>
             <button class="admin-btn btn-gold" onclick="adminAnnounce()">🎤 ANNOUNCE PLAYER</button>
           </div>
           <div class="admin-box">
@@ -512,7 +593,7 @@ h1{font-family:'Bebas Neue',sans-serif;font-size:clamp(32px,6vw,64px);letter-spa
             <div class="auction-player-name" id="auc-player-name">—</div>
             <div class="auction-player-meta" id="auc-player-meta">—</div>
           </div>
-          <div id="auc-flag" style="font-size:48px;"></div>
+          <div style="display:flex;align-items:center;gap:14px;"><div class="pl-photo" id="auc-photo"></div><div id="auc-flag" style="font-size:48px;"></div></div>
         </div>
         <div class="auction-price-row">
           <div class="price-box">
@@ -687,6 +768,8 @@ let db=null, currentUser=null, isAdmin=false;
 let teamsData={}, auctionState={status:'idle',currentPlayer:null,basePrice:0,bids:{},soldLog:[],timerEnd:null};
 let listeners=[], timerInterval=null, localTimerRunning=false;
 let sellInProgress=false; // lock to prevent double-sell
+let playerImages={};      // {fbKey(playerName): imageUrl | dataUrl} — stored at /playerImages
+let aucLoaded=false, lastAnnounceAt=null, announceTimer=null, pendingPhotoData=null;
 let injuredPlayers=[]; // list of {name, team, price, role} objects
 let pendingRemove={teamId:null,playerName:null,source:null}; // for remove modal
 const DEMO = ()=>FIREBASE_CONFIG.apiKey==='YOUR_API_KEY';
@@ -711,6 +794,11 @@ async function doLogin(){
   const err=document.getElementById('login-err');
   err.textContent='';
   if(!id||!pass){err.textContent='Please enter ID and password.';return;}
+  if(!DEMO()){
+    err.textContent='Connecting…';
+    if(!(await ensureFirebase())){err.textContent='Could not load the Firebase library. Check your internet connection and try again.';return;}
+    err.textContent='';
+  }
   if(id===ADMIN_CREDS.id&&pass===ADMIN_CREDS.pass){currentUser='admin';isAdmin=true;if(!DEMO()&&!db){if(!initFirebase()){err.textContent='Database connection failed.';currentUser=null;isAdmin=false;return;}}launchApp();return;}
   if(DEMO()){
     if(DEFAULT_TEAMS[id]&&DEFAULT_TEAMS[id].pass===pass){currentUser=id;isAdmin=false;launchApp();return;}
@@ -811,6 +899,7 @@ function refreshAll(){
   renderTeamsOverview();
   renderBidsTable();
   renderCurrentPlayer();
+  checkAnnounce();
   renderSoldLog();
   updateStatusBar();
   renderMyTeam();
@@ -836,8 +925,46 @@ function refreshAll(){
 }
 
 // ═══════════════════════ FIREBASE LISTENERS ═══════════════════════
+let dbConnTimer=null;
+function showDbError(msg){
+  let el=document.getElementById('db-error');
+  if(!el){
+    el=document.createElement('div'); el.id='db-error';
+    el.style.cssText='position:fixed;top:0;left:0;right:0;z-index:10005;background:#b00020;color:#fff;padding:10px 16px;font-size:13px;font-weight:700;letter-spacing:1px;text-align:center;';
+    document.body.appendChild(el);
+  }
+  el.textContent='⚠️ '+msg; el.style.display='block';
+}
+function hideDbError(){ const el=document.getElementById('db-error'); if(el) el.style.display='none'; }
+function dbListenerError(err){
+  console.error('Firebase listener error:',err);
+  showDbError('Database error: '+(err&&err.message?err.message:err)+' — check your Realtime Database Rules (read/write must be allowed).');
+}
 function setupFirebaseListeners(){
+  // Connection watchdog — tells you immediately if the databaseURL / network is wrong
+  const cRef=db.ref('.info/connected');
+  const cOff=cRef.on('value',snap=>{
+    clearTimeout(dbConnTimer);
+    if(snap.val()===true) hideDbError();
+    else dbConnTimer=setTimeout(()=>showDbError('Cannot reach the database. Check the databaseURL in the Firebase config (Firebase Console → Realtime Database) and your internet connection.'),6000);
+  });
+  listeners.push(()=>cRef.off('value',cOff));
+  // Surfaces permission-denied errors (rules) instead of failing silently
+  const eRef=db.ref('/teams');
+  const eOff=eRef.on('value',()=>{},dbListenerError);
+  listeners.push(()=>eRef.off('value',eOff));
   // Default purse setting listener
+  // Player photos (set by admin when announcing)
+  const imgRef=db.ref('/playerImages');
+  const imgOff=imgRef.on('value',snap=>{
+    playerImages=snap.val()||{};
+    renderCurrentPlayer();
+    updateAdminPhotoPreview();
+    // refresh the open reveal if its photo just arrived
+    const ov=document.getElementById('announce-overlay');
+    if(ov&&ov.classList.contains('show')&&auctionState.currentPlayer) document.getElementById('an-photo').innerHTML=playerPhotoHtml(auctionState.currentPlayer);
+  });
+  listeners.push(()=>imgRef.off('value',imgOff));
   const sRef=db.ref('/settings/defaultPurse');
   const sOff=sRef.on('value',snap=>{
     const v=snap.val();
@@ -899,6 +1026,7 @@ function setupFirebaseListeners(){
   const aRef=db.ref('/auction');
   const aOff=aRef.on('value',snap=>{
     const prev=auctionState;
+    aucLoaded=true;
     auctionState=snap.val()||{status:'idle',currentPlayer:null,basePrice:0,bids:{},soldLog:[],timerEnd:null};
     // If auction just went idle (player sold/unsold) force re-fetch teams to ensure squad & purse are in sync
     if(prev.status==='live' && auctionState.status==='idle'){
@@ -1047,6 +1175,7 @@ function renderCurrentPlayer(){
   document.getElementById('auc-player-name').textContent=auc.currentPlayer;
   document.getElementById('auc-player-meta').textContent=getPlayerMeta(auc.currentPlayer);
   document.getElementById('auc-flag').textContent=flag(auc.currentPlayer);
+  document.getElementById('auc-photo').innerHTML=playerPhotoHtml(auc.currentPlayer);
   document.getElementById('auc-base-price').textContent='₹'+auc.basePrice;
 
   const bids=auc.bids||{};
@@ -1334,7 +1463,7 @@ function populateAdminPlayers(){
       if(og.children.length) sel.appendChild(og);
     });
   }
-  sel.onchange=()=>{ const p=sel.value; if(p) document.getElementById('admin-base-price').value=getBasePriceNum(p); };
+  sel.onchange=()=>{ const p=sel.value; if(p) document.getElementById('admin-base-price').value=getBasePriceNum(p); pendingPhotoData=null; const u=document.getElementById('admin-photo-url'); if(u) u.value=''; updateAdminPhotoPreview(); };
 }
 
 // ── Keep unsold pool option updated dynamically ──
@@ -1355,7 +1484,8 @@ async function adminAnnounce(){
   if(!player){toast('Select a player first','red');return;}
   if(isNaN(base)||base<=0){toast('Enter valid base price','red');return;}
   const timerEnd=Date.now()+TIMER_SECS*1000;
-  await writeAuction({currentPlayer:player,basePrice:base,bids:{},status:'live',timerEnd});
+  await saveAnnouncePhoto(player);   // photo is stored first so viewers already have it when the reveal fires
+  await writeAuction({currentPlayer:player,basePrice:base,bids:{},status:'live',timerEnd,announcedAt:Date.now()});
   addConsoleLog('announce',`🎤 ${flag(player)} ${player} announced for auction`,`Base price: ₹${base.toFixed(2)} · ${getPlayerMeta(player)}${isForeign(player)?' · ✈ Foreign':' · 🇮🇳 Domestic'} · Timer: ${TIMER_SECS}s`);
   toast(`${player} announced!`,'green');
 }
@@ -1872,6 +2002,112 @@ function updateAdminLiveToggle(){
   }
 }
 
+
+// ═══════════════════════ PLAYER PHOTO + ANNOUNCEMENT REVEAL ═══════════════════════
+function escAttr(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+// Animated initials avatar — used whenever no photo has been added for a player
+function avatarHtml(name){
+  const parts=String(name||'?').replace(/[^A-Za-z. ]/g,'').split(/[ .]+/).filter(Boolean);
+  const ini=((parts[0]||'?')[0]+(parts.length>1?parts[parts.length-1][0]:'')).toUpperCase();
+  let h=0; for(const c of String(name)) h=(h*31+c.charCodeAt(0))%360;
+  return `<div class="pl-avatar" style="background:linear-gradient(135deg,hsl(${h},70%,42%),hsl(${(h+50)%360},75%,30%));">${ini}</div>`;
+}
+function playerPhotoHtml(name){
+  const src=name?playerImages[fbKey(name)]:null;
+  if(!src) return avatarHtml(name);
+  return `<img src="${escAttr(src)}" alt="" data-name="${escAttr(name)}" referrerpolicy="no-referrer" onerror="photoFallback(this)"/>`;
+}
+function photoFallback(img){ img.parentNode.innerHTML=avatarHtml(img.getAttribute('data-name')); }
+
+// Called on every refresh: fires the reveal once per announcement, for everybody
+function checkAnnounce(){
+  if(!aucLoaded) return;
+  const a=auctionState, at=a.announcedAt||0;
+  if(lastAnnounceAt===null){ lastAnnounceAt=at; return; }      // first load: never replay an old announcement
+  if(at===lastAnnounceAt) return;
+  lastAnnounceAt=at;
+  if(a.currentPlayer && a.status==='live' && at) showAnnounce(a.currentPlayer,a.basePrice);
+}
+function showAnnounce(player,base){
+  const ov=document.getElementById('announce-overlay'); if(!ov) return;
+  document.getElementById('an-photo').innerHTML=playerPhotoHtml(player);
+  document.getElementById('an-flag').textContent=flag(player);
+  document.getElementById('an-name').textContent=player;
+  document.getElementById('an-meta').textContent=(getPlayerMeta(player)||'')+(isForeign(player)?'  ·  ✈ OVERSEAS':'  ·  INDIA');
+  document.getElementById('an-base').textContent='₹'+base;
+  ov.querySelectorAll('.an-spark').forEach(s=>s.remove());
+  for(let i=0;i<22;i++){
+    const s=document.createElement('i'); s.className='an-spark';
+    s.style.left=(Math.random()*100)+'%';
+    s.style.animationDuration=(3+Math.random()*3.5)+'s';
+    s.style.animationDelay=(Math.random()*2.5)+'s';
+    ov.appendChild(s);
+  }
+  ov.classList.add('show');
+  clearTimeout(announceTimer);
+  announceTimer=setTimeout(hideAnnounce,6500);
+}
+function hideAnnounce(){
+  clearTimeout(announceTimer);
+  const ov=document.getElementById('announce-overlay'); if(ov) ov.classList.remove('show');
+}
+
+// ── Admin: photo picking / saving ──
+function updateAdminPhotoPreview(){
+  const el=document.getElementById('admin-photo-preview'); if(!el) return;
+  const p=document.getElementById('admin-player-select')?.value;
+  const url=(document.getElementById('admin-photo-url')?.value||'').trim();
+  const src=pendingPhotoData||url;
+  if(src){ el.innerHTML=`<img src="${escAttr(src)}" alt="" data-name="${escAttr(p||'?')}" referrerpolicy="no-referrer" onerror="photoFallback(this)"/>`; }
+  else el.innerHTML=playerPhotoHtml(p||'?');
+}
+function onAdminPhotoUrl(){ pendingPhotoData=null; updateAdminPhotoPreview(); }
+
+// Crop to a centred square, shrink to 360px and store as a small JPEG (keeps the database light)
+function onAdminPhotoFile(input){
+  const f=input.files&&input.files[0]; if(!f) return;
+  if(!/^image\//.test(f.type)){ toast('Choose an image file','red'); return; }
+  const rd=new FileReader();
+  rd.onload=()=>{
+    const im=new Image();
+    im.onload=()=>{
+      const S=360, c=document.createElement('canvas'); c.width=c.height=S;
+      const m=Math.min(im.width,im.height), sx=(im.width-m)/2, sy=(im.height-m)/2;
+      c.getContext('2d').drawImage(im,sx,sy,m,m,0,0,S,S);
+      pendingPhotoData=c.toDataURL('image/jpeg',0.82);
+      const u=document.getElementById('admin-photo-url'); if(u) u.value='';
+      updateAdminPhotoPreview();
+      toast('Photo ready — it is saved when you announce','green');
+    };
+    im.onerror=()=>toast('Could not read that image','red');
+    im.src=rd.result;
+  };
+  rd.readAsDataURL(f);
+  input.value='';
+}
+async function saveAnnouncePhoto(player){
+  const url=(document.getElementById('admin-photo-url')?.value||'').trim();
+  const photo=pendingPhotoData||url;
+  if(!photo) return;
+  if(!/^(https?:\/\/|data:image\/)/i.test(photo)){ toast('Photo link must start with https://','red'); return; }
+  playerImages[fbKey(player)]=photo;
+  if(!DEMO()){
+    try{ await db.ref('/playerImages/'+fbKey(player)).set(photo); }
+    catch(e){ toast('⚠️ Photo could not be saved: '+(e&&e.message||'error'),'red'); console.error(e); }
+  }
+  pendingPhotoData=null;
+  const u=document.getElementById('admin-photo-url'); if(u) u.value='';
+}
+async function adminRemovePhoto(){
+  const p=document.getElementById('admin-player-select')?.value;
+  if(!p){ toast('Select a player first','red'); return; }
+  if(!playerImages[fbKey(p)]){ toast('No saved photo for '+p,'red'); return; }
+  delete playerImages[fbKey(p)];
+  if(!DEMO()) { try{ await db.ref('/playerImages/'+fbKey(p)).remove(); }catch(e){ toast('Failed to remove photo','red'); return; } }
+  updateAdminPhotoPreview(); renderCurrentPlayer();
+  toast('Saved photo removed','green');
+}
 
 // ── helper: get which category key a player belongs to ──
 function getPlayerCategoryKey(name){
