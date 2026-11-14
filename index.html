@@ -1228,6 +1228,14 @@ function renderBidButtons(auc,top){
   const curTop=top?top[1]:auc.basePrice;
   const myPurse=teamsData[currentUser]?.purse??TOTAL_PURSE;
   let html='';
+  // No bid yet → the opening bid is the base price itself (no increment). Later bids must go higher.
+  if(!top){
+    const base=+(+auc.basePrice).toFixed(2);
+    const dis=base>myPurse?'disabled':'';
+    html+=`<button class="bid-btn" ${dis} onclick="placeBid(${base})" style="min-width:150px;border-color:var(--green);color:var(--green);">OPENING BID<br><span style="font-size:13px;color:var(--text)">₹${base}</span></button>`;
+    document.getElementById('bid-buttons').innerHTML=html;
+    return;
+  }
   incrList.forEach(inc=>{
     const nb=+(curTop+inc).toFixed(2);
     const tooExpensive=nb>myPurse;
@@ -1257,6 +1265,13 @@ async function placeBid(amount){
   if(amount>(team.purse??TOTAL_PURSE)){toast('Not enough purse!','red');return;}
   if(!auctionLive){toast('Auction is currently offline!','red');return;}
   if(auctionState.status!=='live'){toast('No player on auction right now!','red');return;}
+  {
+    // First bid may equal the base price; every later bid must beat the current highest bid
+    const cur=Object.values(auctionState.bids||{});
+    const topNow=cur.length?Math.max(...cur):null;
+    if(topNow===null){ if(amount<auctionState.basePrice){toast('Bid must be at least the base price (₹'+auctionState.basePrice+')','red');return;} }
+    else if(amount<=topNow){toast('Someone already bid ₹'+topNow.toFixed(2)+' — bid higher','red');return;}
+  }
 
   if(DEMO()){
     if(!auctionState.bids) auctionState.bids={};
