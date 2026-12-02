@@ -6,24 +6,27 @@
 <title>IPL Mega Auction</title>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Rajdhani:wght@400;500;600;700&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
 <script>
-// Loads the Firebase SDK with fallbacks (some preview windows block gstatic.com but allow other CDNs)
+// Load the pinned Firebase SDK with Subresource Integrity verification.
 (function(){
-  var SOURCES=[['https://www.gstatic.com/firebasejs/9.22.2/','.js'],['https://cdn.jsdelivr.net/npm/firebase@9.22.2/','.js'],['https://unpkg.com/firebase@9.22.2/','.js'],['https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/','.min.js']];
+  var SOURCE='https://www.gstatic.com/firebasejs/9.22.2/';
+  var INTEGRITY={
+    app:'sha384-HLJUgAQ2oo6rdMC4QW+Oz2qQfPOtu/lzncKG4sZiq8+2W9uOa3K0b3UGpckKqv7H',
+    database:'sha384-f6/UpzjTjIXASlp20cArQsaRh1EvHVJd5kegy/gYR9W2D0a32TnEqUEiW4Zm/5O0',
+    auth:'sha384-+/4lqMnmLqwbdHXshvGDmBTeWlNoPRdjXi4ZsiBj10EhQXaTBe3RF5JZktdSjug6'
+  };
   var pending=null;
-  function load(src){return new Promise(function(res,rej){var s=document.createElement('script');s.src=src;s.onload=res;s.onerror=function(){rej(new Error('load failed: '+src));};document.head.appendChild(s);});}
-  function ready(){return !!(window.firebase&&window.firebase.database);}
+  function load(src,integrity){return new Promise(function(res,rej){var s=document.createElement('script');s.src=src;s.integrity=integrity;s.crossOrigin='anonymous';s.onload=res;s.onerror=function(){rej(new Error('load failed: '+src));};document.head.appendChild(s);});}
+  function ready(){return !!(window.firebase&&window.firebase.database&&window.firebase.auth);}
   window.ensureFirebase=function(){
     if(ready()) return Promise.resolve(true);
     if(pending) return pending;
     pending=(async function(){
-      for(var i=0;i<SOURCES.length;i++){
-        try{
-          if(!(window.firebase&&window.firebase.initializeApp)) await load(SOURCES[i][0]+'firebase-app-compat'+SOURCES[i][1]);
-          await load(SOURCES[i][0]+'firebase-database-compat'+SOURCES[i][1]);
-          if(ready()) return true;
-        }catch(e){ console.warn(e.message); }
-      }
-      return false;
+      try{
+        if(!(window.firebase&&window.firebase.initializeApp)) await load(SOURCE+'firebase-app-compat.js',INTEGRITY.app);
+        await load(SOURCE+'firebase-database-compat.js',INTEGRITY.database);
+        await load(SOURCE+'firebase-auth-compat.js',INTEGRITY.auth);
+        return ready();
+      }catch(e){ console.error('Firebase SDK failed integrity or network checks:',e.message); return false; }
     })().then(function(ok){ if(!ok) pending=null; return ok; });
     return pending;
   };
@@ -387,8 +390,8 @@ h1{font-family:'Bebas Neue',sans-serif;font-size:clamp(32px,6vw,64px);letter-spa
   <div class="login-box">
     <div class="login-logo">IPL<br>MEGA AUCTION</div>
     <div class="login-sub">Live Bidding Platform</div>
-    <input class="login-input" id="login-id" type="text" placeholder="Team ID / admin" autocomplete="off"/>
-    <input class="login-input" id="login-pass" type="password" placeholder="Password"/>
+    <input class="login-input" id="login-id" type="email" placeholder="Admin email" autocomplete="username"/>
+    <input class="login-input" id="login-pass" type="password" placeholder="Password" autocomplete="current-password"/>
     <button class="login-btn" onclick="doLogin()">ENTER AUCTION ROOM</button>
     <div class="login-err" id="login-err"></div>
   </div>
@@ -759,7 +762,7 @@ const MAX_SQUAD = 25, MIN_SQUAD = 18, MAX_FOREIGN = 8, TIMER_SECS = 90;
 // TOTAL_PURSE is the admin-configurable DEFAULT purse for newly created teams.
 // It is stored in Firebase at /settings/defaultPurse and kept in sync for everyone.
 let TOTAL_PURSE = 40;
-const ADMIN_CREDS = { id:"admin", pass:"ipl@admin2025" };
+const ADMIN_UID = 'ctvbi67zwQT5AjIZvYvO8auzWns1';
 // No built-in teams: the admin creates every team from the Manage Teams section.
 const DEFAULT_TEAMS = {};
 
@@ -793,28 +796,37 @@ async function doLogin(){
   const pass=document.getElementById('login-pass').value.trim();
   const err=document.getElementById('login-err');
   err.textContent='';
-  if(!id||!pass){err.textContent='Please enter ID and password.';return;}
-  if(!DEMO()){
-    err.textContent='Connecting…';
-    if(!(await ensureFirebase())){err.textContent='Could not load the Firebase library. Check your internet connection and try again.';return;}
-    err.textContent='';
-  }
-  if(id===ADMIN_CREDS.id&&pass===ADMIN_CREDS.pass){currentUser='admin';isAdmin=true;if(!DEMO()&&!db){if(!initFirebase()){err.textContent='Database connection failed.';currentUser=null;isAdmin=false;return;}}launchApp();return;}
-  if(DEMO()){
-    if(DEFAULT_TEAMS[id]&&DEFAULT_TEAMS[id].pass===pass){currentUser=id;isAdmin=false;launchApp();return;}
-    err.textContent='Invalid credentials.';return;
-  }
+  if(!id||!pass){err.textContent='Enter the admin email and password.';return;}
+  if(ADMIN_UID==='REPLACE_WITH_ADMIN_FIREBASE_AUTH_UID'){err.textContent='Set ADMIN_UID in this file to your Firebase Authentication user UID before deploying.';return;}
+  if(DEMO()){err.textContent='Admin sign-in requires Firebase Authentication; configure the Firebase project first.';return;}
+  err.textContent='Connecting…';
+  if(!(await ensureFirebase())){err.textContent='Could not load the Firebase library. Check your internet connection and try again.';return;}
   if(!initFirebase()){err.textContent='Database connection failed.';return;}
   try{
-    // Team IDs are sanitised on creation, but guard against characters Firebase rejects in paths
-    if(/[.#$\[\]\/]/.test(id)){err.textContent='Team ID not found.';return;}
-    const snap=await db.ref(`/teams/${id}`).get();
-    if(snap.exists()&&snap.val().pass===pass){currentUser=id;isAdmin=false;launchApp();}
-    else err.textContent=snap.exists()?'Incorrect password.':'Team ID not found.';
-  }catch(e){err.textContent='Connection error. Try again.';}
+    const credential=await firebase.auth().signInWithEmailAndPassword(id,pass);
+    if(credential.user.uid!==ADMIN_UID){
+      await firebase.auth().signOut();
+      err.textContent='This account is not authorized as the auction administrator.';
+      return;
+    }
+    currentUser='admin';isAdmin=true;launchApp();
+  }catch(e){
+    const messages={
+      'auth/invalid-email':'Enter a valid admin email address.',
+      'auth/invalid-credential':'Incorrect email or password.',
+      'auth/user-disabled':'This account is disabled.',
+      'auth/too-many-requests':'Too many attempts. Wait a while, then try again.'
+    };
+    err.textContent=messages[e.code]||'Sign-in failed. Check your connection and Firebase Authentication settings.';
+    console.error('Firebase Authentication sign-in failed:',e.code||e.message);
+  }
 }
 
-function doLogout(){
+async function doLogout(){
+  if(!DEMO()&&window.firebase?.auth){
+    try{ await firebase.auth().signOut(); }
+    catch(e){ console.error('Firebase Authentication sign-out failed:',e); }
+  }
   stopTimer();
   listeners.forEach(fn=>fn()); listeners=[];
   currentUser=null; isAdmin=false; sellInProgress=false;
@@ -1152,7 +1164,7 @@ function renderTeamsOverview(){
     const foreignCount=players.filter(p=>isForeign(p)).length;
     const isMe=id===currentUser;
     html+=`<div class="team-purse-card" style="${isMe?'border-color:rgba(255,184,0,.5);':''}" >
-      <div class="team-purse-name" style="${isMe?'color:var(--gold);':''}">${team.name||id.toUpperCase()}${isMe?' <span style="font-size:9px;color:var(--muted);">(YOU)</span>':''}</div>
+      <div class="team-purse-name" style="${isMe?'color:var(--gold);':''}">${escHtml(team.name||id.toUpperCase())}${isMe?' <span style="font-size:9px;color:var(--muted);">(YOU)</span>':''}</div>
       <div class="team-purse-val">₹${purse.toFixed(2)}</div>
       <div class="team-purse-label">PURSE REMAINING</div>
       <div class="purse-bar-wrap"><div class="purse-bar${pct<25?' low':''}" style="width:${pct}%"></div></div>
@@ -1185,7 +1197,7 @@ function renderCurrentPlayer(){
   if(top){
     document.getElementById('auc-current-bid').textContent='₹'+top[1].toFixed(2);
     const tn=teamsData[top[0]]?.name||top[0].toUpperCase();
-    document.getElementById('auc-leading-tag').innerHTML=`<span class="leading-team">🏆 ${tn}</span>`;
+    document.getElementById('auc-leading-tag').innerHTML=`<span class="leading-team">🏆 ${escHtml(tn)}</span>`;
   } else {
     document.getElementById('auc-current-bid').textContent='—';   // updates to the base price once a team takes it
     document.getElementById('auc-leading-tag').innerHTML=`<span class="no-bid-tag">NO BID YET</span>`;
@@ -1678,13 +1690,13 @@ function renderManageTeams(){
   Object.entries(teams).forEach(([id,team])=>{
     const players=team.players||[];
     const foreign=players.filter(p=>isForeign(p)).length;
-    html+=`<div class="team-manage-row">
-      <span class="team-id-badge">${id}</span>
-      <input class="team-manage-input" id="tname-${id}" value="${(team.name||id.toUpperCase()).replace(/"/g,'&quot;')}" placeholder="Team Name"/>
-      <input class="team-manage-input" id="tpass-${id}" value="${(team.pass||'').replace(/"/g,'&quot;')}" placeholder="Password" type="text"/>
+    html+=`<div class="team-manage-row" data-team-id="${escAttr(id)}">
+      <span class="team-id-badge">${escHtml(id)}</span>
+      <input class="team-manage-input" id="tname-${escAttr(id)}" value="${escAttr(team.name||id.toUpperCase())}" placeholder="Team Name"/>
+      <input class="team-manage-input" id="tpass-${escAttr(id)}" value="" placeholder="New password (leave blank to keep current)" type="password" autocomplete="new-password"/>
       <span style="font-size:11px;color:var(--muted)">₹${(team.purse??TOTAL_PURSE).toFixed(2)} · ${players.length}p · ${foreign}🌍</span>
-      <button class="save-team-btn" onclick="saveTeam('${id}')">SAVE</button>
-      <button class="delete-team-btn" onclick="adminDeleteTeam('${id}')">🗑 DELETE</button>
+      <button class="save-team-btn" onclick="saveTeam(this.closest('.team-manage-row').dataset.teamId)">SAVE</button>
+      <button class="delete-team-btn" onclick="adminDeleteTeam(this.closest('.team-manage-row').dataset.teamId)">🗑 DELETE</button>
     </div>`;
   });
   if(!html) html='<div style="color:var(--muted);font-size:13px;padding:10px 0;text-align:center;">No teams yet — add one above.</div>';
@@ -1695,11 +1707,11 @@ async function saveTeam(id){
   if(seasonEnded||auctionState.seasonEnded){toast('🏁 Season has ended — read-only mode','red');return;}
   const name=document.getElementById(`tname-${id}`).value.trim();
   const pass=document.getElementById(`tpass-${id}`).value.trim();
-  if(!name||!pass){toast('Name and password required','red');return;}
+  if(!name){toast('Name is required','red');return;}
   const oldName=teamsData[id]?.name||id;
-  if(DEMO()){if(!teamsData[id])teamsData[id]={...DEFAULT_TEAMS[id]};teamsData[id].name=name;teamsData[id].pass=pass;renderTeamsOverview();renderBidsTable();}
-  else await db.ref(`/teams/${id}`).update({name,pass});
-  addConsoleLog('system',`✏️ Team details updated by Admin`,`${id}: Name → "${name}"${oldName!==name?` (was "${oldName}")`:''} · Password updated`);
+  if(DEMO()){if(!teamsData[id])teamsData[id]={...DEFAULT_TEAMS[id]};teamsData[id].name=name;if(pass)teamsData[id].pass=pass;renderTeamsOverview();renderBidsTable();}
+  else {const update={name};if(pass)update.pass=pass;await db.ref(`/teams/${id}`).update(update);}
+  addConsoleLog('system',`✏️ Team details updated by Admin`,`${id}: Name → "${name}"${oldName!==name?` (was "${oldName}")`:''}${pass?' · Password updated':''}`);
   toast(`${name} saved!`,'green');
 }
 
@@ -1736,7 +1748,7 @@ async function adminAddTeam(){
     while(teamsData['team'+n]) n++;
     id='team'+n;
   }
-  if(id===ADMIN_CREDS.id){toast('"admin" is a reserved ID','red');return;}
+  if(id==='admin'){toast('"admin" is a reserved ID','red');return;}
   if(teamsData[id]){toast('Team ID "'+id+'" already exists','red');return;}
   if(!name) name=id.toUpperCase();
   if(!pass){toast('Password is required for the new team','red');return;}
@@ -2034,7 +2046,8 @@ function updateAdminLiveToggle(){
 
 
 // ═══════════════════════ PLAYER PHOTO + ANNOUNCEMENT REVEAL ═══════════════════════
-function escAttr(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function escHtml(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+function escAttr(s){ return escHtml(s); }
 
 // Animated initials avatar — used whenever no photo has been added for a player
 function avatarHtml(name){
@@ -3170,21 +3183,21 @@ function renderTradeHistory(){
     html+=`<div style="background:var(--card-bg);border:1px solid ${isSuccess?'rgba(50,220,150,.2)':'rgba(255,68,68,.15)'};border-radius:14px;padding:16px 18px;margin-bottom:10px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <span style="font-family:'Bebas Neue',sans-serif;font-size:16px;color:var(--text);">${fn}</span>
+          <span style="font-family:'Bebas Neue',sans-serif;font-size:16px;color:var(--text);">${escHtml(fn)}</span>
           <span style="font-size:11px;color:var(--muted);">proposed to</span>
-          <span style="font-family:'Bebas Neue',sans-serif;font-size:16px;color:var(--text);">${tn}</span>
+          <span style="font-family:'Bebas Neue',sans-serif;font-size:16px;color:var(--text);">${escHtml(tn)}</span>
         </div>
         <span style="background:${statusBg};color:${statusColor};border:1px solid ${statusBorder};border-radius:8px;padding:4px 12px;font-size:11px;font-weight:700;letter-spacing:1px;">${statusLabel}</span>
       </div>
       <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
         <div style="background:var(--surface);border:1px solid rgba(255,159,80,.25);border-radius:8px;padding:8px 14px;text-align:center;">
-          <div style="font-size:9px;letter-spacing:2px;color:var(--muted);margin-bottom:4px;">${fn} OFFERED</div>
-          <div style="font-size:13px;font-weight:700;color:#ff9f50;">${flag(t.offerPlayer)} ${t.offerPlayer}</div>
+          <div style="font-size:9px;letter-spacing:2px;color:var(--muted);margin-bottom:4px;">${escHtml(fn)} OFFERED</div>
+          <div style="font-size:13px;font-weight:700;color:#ff9f50;">${flag(t.offerPlayer)} ${escHtml(t.offerPlayer)}</div>
         </div>
         <div style="font-size:20px;color:var(--muted);">⇄</div>
         <div style="background:var(--surface);border:1px solid rgba(255,159,80,.25);border-radius:8px;padding:8px 14px;text-align:center;">
-          <div style="font-size:9px;letter-spacing:2px;color:var(--muted);margin-bottom:4px;">${tn} OFFERED</div>
-          <div style="font-size:13px;font-weight:700;color:#ff9f50;">${flag(t.wantPlayer)} ${t.wantPlayer}</div>
+          <div style="font-size:9px;letter-spacing:2px;color:var(--muted);margin-bottom:4px;">${escHtml(tn)} OFFERED</div>
+          <div style="font-size:13px;font-weight:700;color:#ff9f50;">${flag(t.wantPlayer)} ${escHtml(t.wantPlayer)}</div>
         </div>
         ${isSuccess?`<div style="margin-left:auto;font-size:11px;color:var(--green);letter-spacing:1px;">Players swapped ✓</div>`:''}
       </div>
@@ -3219,16 +3232,16 @@ function updateAdminTradePanel(){
       <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
         <div style="text-align:center;min-width:100px;">
           <div style="font-size:9px;letter-spacing:2px;color:var(--muted);margin-bottom:4px;">FROM</div>
-          <div style="font-family:'Bebas Neue',sans-serif;font-size:16px;color:var(--text);">${fn}</div>
-          <div style="background:rgba(255,159,80,.15);border:1px solid rgba(255,159,80,.4);border-radius:6px;padding:5px 10px;font-size:12px;font-weight:700;color:#ff9f50;margin-top:5px;">${flag(t.offerPlayer)} ${t.offerPlayer}</div>
+          <div style="font-family:'Bebas Neue',sans-serif;font-size:16px;color:var(--text);">${escHtml(fn)}</div>
+          <div style="background:rgba(255,159,80,.15);border:1px solid rgba(255,159,80,.4);border-radius:6px;padding:5px 10px;font-size:12px;font-weight:700;color:#ff9f50;margin-top:5px;">${flag(t.offerPlayer)} ${escHtml(t.offerPlayer)}</div>
         </div>
         <div style="font-size:24px;color:#ff9f50;flex-shrink:0;">⇄</div>
         <div style="text-align:center;min-width:100px;">
           <div style="font-size:9px;letter-spacing:2px;color:var(--muted);margin-bottom:4px;">TO</div>
-          <div style="font-family:'Bebas Neue',sans-serif;font-size:16px;color:var(--text);">${tn}</div>
-          <div style="background:rgba(255,159,80,.15);border:1px solid rgba(255,159,80,.4);border-radius:6px;padding:5px 10px;font-size:12px;font-weight:700;color:#ff9f50;margin-top:5px;">${flag(t.wantPlayer)} ${t.wantPlayer}</div>
+          <div style="font-family:'Bebas Neue',sans-serif;font-size:16px;color:var(--text);">${escHtml(tn)}</div>
+          <div style="background:rgba(255,159,80,.15);border:1px solid rgba(255,159,80,.4);border-radius:6px;padding:5px 10px;font-size:12px;font-weight:700;color:#ff9f50;margin-top:5px;">${flag(t.wantPlayer)} ${escHtml(t.wantPlayer)}</div>
         </div>
-        <div style="margin-left:auto;font-size:10px;color:var(--muted);letter-spacing:1px;text-align:right;">⏳ Awaiting<br><strong style="color:var(--text);">${tn}</strong></div>
+        <div style="margin-left:auto;font-size:10px;color:var(--muted);letter-spacing:1px;text-align:right;">⏳ Awaiting<br><strong style="color:var(--text);">${escHtml(tn)}</strong></div>
       </div>
     </div>`;
   });
@@ -3298,7 +3311,7 @@ function renderTradePlayerLists(){
   if(!targetId){ listEl.innerHTML='<div style="color:var(--muted);font-size:12px;padding:8px;">Select a team first</div>'; return; }
   const theirPlayers=teamsData[targetId]?.players||[];
   if(!theirPlayers.length){ listEl.innerHTML='<div style="color:var(--muted);font-size:12px;padding:8px;">This team has no players</div>'; return; }
-  listEl.innerHTML=theirPlayers.map(p=>`<div class="trade-player-opt" onclick="selectTradePlayer('theirs','${p.replace(/'/g,"&apos;")}',this)"><span>${flag(p)}</span><span class="pname">${p}</span>${isForeign(p)?'<span class="foreign-badge">INT</span>':''}</div>`).join('');
+  listEl.innerHTML=theirPlayers.map(p=>`<div class="trade-player-opt" data-player="${escAttr(p)}" onclick="selectTradePlayer('theirs',this.dataset.player,this)"><span>${flag(p)}</span><span class="pname">${escHtml(p)}</span>${isForeign(p)?'<span class="foreign-badge">INT</span>':''}</div>`).join('');
   tradeSelectedTheirs=null; updateTradeSummary();
 }
 
