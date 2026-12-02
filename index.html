@@ -390,7 +390,7 @@ h1{font-family:'Bebas Neue',sans-serif;font-size:clamp(32px,6vw,64px);letter-spa
   <div class="login-box">
     <div class="login-logo">IPL<br>MEGA AUCTION</div>
     <div class="login-sub">Live Bidding Platform</div>
-    <input class="login-input" id="login-id" type="email" placeholder="Admin email" autocomplete="username"/>
+    <input class="login-input" id="login-id" type="email" placeholder="Admin or team email" autocomplete="username"/>
     <input class="login-input" id="login-pass" type="password" placeholder="Password" autocomplete="current-password"/>
     <button class="login-btn" onclick="doLogin()">ENTER AUCTION ROOM</button>
     <div class="login-err" id="login-err"></div>
@@ -442,6 +442,9 @@ h1{font-family:'Bebas Neue',sans-serif;font-size:clamp(32px,6vw,64px);letter-spa
       <button class="logout-btn" onclick="doLogout()">LOGOUT</button>
     </div>
   </header>
+  <div id="team-readonly-notice" style="display:none;margin:0 auto 14px;max-width:1100px;padding:12px 16px;border:1px solid rgba(80,160,255,.35);border-radius:10px;background:rgba(80,160,255,.1);color:var(--blue);font-size:13px;text-align:center;">
+    TEAM ACCESS IS READ-ONLY — bidding and trades are disabled until trusted server-side auction logic is configured.
+  </div>
 
   <nav class="tabs" id="tabs">
     <button class="tab auction-tab active" data-tab="auction" onclick="showTab('auction')"><span class="live-dot"></span>LIVE AUCTION</button>
@@ -553,11 +556,11 @@ h1{font-family:'Bebas Neue',sans-serif;font-size:clamp(32px,6vw,64px);letter-spa
             <div class="add-team-row">
               <input class="team-manage-input" id="new-team-id" type="text" placeholder="Team ID (login)" autocomplete="off"/>
               <input class="team-manage-input" id="new-team-name" type="text" placeholder="Team Name" autocomplete="off"/>
-              <input class="team-manage-input" id="new-team-pass" type="text" placeholder="Password" autocomplete="off"/>
+              <input class="team-manage-input" id="new-team-auth-uid" type="text" placeholder="Firebase Auth user UID" autocomplete="off"/>
               <input class="team-manage-input" id="new-team-purse" type="number" step="0.5" min="0" placeholder="Purse (default)" style="width:140px;"/>
               <button class="admin-btn btn-green" style="margin:0;" onclick="adminAddTeam()">➕ ADD TEAM</button>
             </div>
-            <div style="font-size:11px;color:var(--muted);margin-top:8px;letter-spacing:.5px;">Leave Team ID blank to auto-generate (team6, team7…). Leave Purse blank to use the default purse. Team ID may use letters, numbers, - and _ only.</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:8px;letter-spacing:.5px;">Create the team's Email/Password account in Firebase Authentication first, then enter its UID here. Leave Team ID blank to auto-generate. Team accounts are read-only for now.</div>
           </div>
 
           <div id="team-manage-list"></div>
@@ -767,7 +770,7 @@ const ADMIN_UID = 'ctvbi67zwQT5AjIZvYvO8auzWns1';
 const DEFAULT_TEAMS = {};
 
 // ═══════════════════════ STATE ═══════════════════════
-let db=null, currentUser=null, isAdmin=false;
+let db=null, currentUser=null, isAdmin=false, isReadOnlyTeam=false;
 let teamsData={}, auctionState={status:'idle',currentPlayer:null,basePrice:0,bids:{},soldLog:[],timerEnd:null};
 let listeners=[], timerInterval=null, localTimerRunning=false;
 let sellInProgress=false; // lock to prevent double-sell
@@ -796,7 +799,7 @@ async function doLogin(){
   const pass=document.getElementById('login-pass').value.trim();
   const err=document.getElementById('login-err');
   err.textContent='';
-  if(!id||!pass){err.textContent='Enter the admin email and password.';return;}
+  if(!id||!pass){err.textContent='Enter your email and password.';return;}
   if(ADMIN_UID==='REPLACE_WITH_ADMIN_FIREBASE_AUTH_UID'){err.textContent='Set ADMIN_UID in this file to your Firebase Authentication user UID before deploying.';return;}
   if(DEMO()){err.textContent='Admin sign-in requires Firebase Authentication; configure the Firebase project first.';return;}
   err.textContent='Connecting…';
@@ -804,12 +807,18 @@ async function doLogin(){
   if(!initFirebase()){err.textContent='Database connection failed.';return;}
   try{
     const credential=await firebase.auth().signInWithEmailAndPassword(id,pass);
-    if(credential.user.uid!==ADMIN_UID){
+    if(credential.user.uid===ADMIN_UID){
+      currentUser='admin';isAdmin=true;isReadOnlyTeam=false;launchApp();return;
+    }
+    const teamsSnapshot=await db.ref('/teams').get();
+    const teams=teamsSnapshot.val()||{};
+    const teamEntry=Object.entries(teams).find(([,team])=>team&&team.authUid===credential.user.uid);
+    if(!teamEntry){
       await firebase.auth().signOut();
-      err.textContent='This account is not authorized as the auction administrator.';
+      err.textContent='This account is not linked to an auction team. Ask the administrator to link its Firebase Auth UID.';
       return;
     }
-    currentUser='admin';isAdmin=true;launchApp();
+    currentUser=teamEntry[0];isAdmin=false;isReadOnlyTeam=true;launchApp();
   }catch(e){
     const messages={
       'auth/invalid-email':'Enter a valid admin email address.',
@@ -818,6 +827,7 @@ async function doLogin(){
       'auth/too-many-requests':'Too many attempts. Wait a while, then try again.'
     };
     err.textContent=messages[e.code]||'Sign-in failed. Check your connection and Firebase Authentication settings.';
+    if(firebase.auth().currentUser) await firebase.auth().signOut().catch(signOutError=>console.error('Failed to clear unlinked authentication session:',signOutError));
     console.error('Firebase Authentication sign-in failed:',e.code||e.message);
   }
 }
@@ -829,7 +839,8 @@ async function doLogout(){
   }
   stopTimer();
   listeners.forEach(fn=>fn()); listeners=[];
-  currentUser=null; isAdmin=false; sellInProgress=false;
+  currentUser=null; isAdmin=false; isReadOnlyTeam=false; sellInProgress=false;
+  document.getElementById('team-readonly-notice').style.display='none';
   document.getElementById('admin-panel').style.display='none';
   document.getElementById('admin-trade-box').style.display='none';
   document.getElementById('reset-modal').style.display='none';
@@ -867,8 +878,9 @@ function launchApp(){
     document.getElementById('trade-tab-btn').style.display='none';
   } else {
     document.getElementById('myteam-tab-btn').style.display='';
-    document.getElementById('trade-tab-btn').style.display='';
+    document.getElementById('trade-tab-btn').style.display=isReadOnlyTeam?'none':'';
   }
+  document.getElementById('team-readonly-notice').style.display=isReadOnlyTeam?'block':'none';
   if(isAdmin){
     document.getElementById('squad-manager-section').style.display='block';
     document.getElementById('manage-teams-section').style.display='block';
@@ -1004,6 +1016,8 @@ function setupFirebaseListeners(){
     // Deep-merge to ensure players arrays and playerPrices are never lost
     const repairUpdates={};
     Object.keys(fresh).forEach(id=>{
+      if(fresh[id].pass!==undefined){ repairUpdates['/teams/'+id+'/pass']=null; delete fresh[id].pass; }
+      if(fresh[id].password!==undefined){ repairUpdates['/teams/'+id+'/password']=null; delete fresh[id].password; }
       // Firebase sometimes converts arrays to objects — always force to array
       if(!fresh[id].players) fresh[id].players=[];
       else if(!Array.isArray(fresh[id].players)){
@@ -1204,7 +1218,7 @@ function renderCurrentPlayer(){
   }
 
   // Bid section
-  if(!isAdmin&&auc.status==='live'){
+  if(!isAdmin&&!isReadOnlyTeam&&auc.status==='live'){
     document.getElementById('bid-section').style.display='block';
     updateMyWallet();
     const team=teamsData[currentUser]||{};
@@ -1268,6 +1282,7 @@ function updateMyWallet(){
 async function placeBid(amount){
   if(seasonEnded||auctionState.seasonEnded){toast('🏁 Season has ended — read-only mode','red');return;}
   if(!currentUser||isAdmin) return;
+  if(isReadOnlyTeam){toast('Team accounts are read-only until trusted bidding is configured','red');return;}
   const team=teamsData[currentUser]||{};
   const players=team.players||[];
   const foreignCount=players.filter(p=>isForeign(p)).length;
@@ -1693,7 +1708,7 @@ function renderManageTeams(){
     html+=`<div class="team-manage-row" data-team-id="${escAttr(id)}">
       <span class="team-id-badge">${escHtml(id)}</span>
       <input class="team-manage-input" id="tname-${escAttr(id)}" value="${escAttr(team.name||id.toUpperCase())}" placeholder="Team Name"/>
-      <input class="team-manage-input" id="tpass-${escAttr(id)}" value="" placeholder="New password (leave blank to keep current)" type="password" autocomplete="new-password"/>
+      <input class="team-manage-input" id="tauth-${escAttr(id)}" value="${escAttr(team.authUid||'')}" placeholder="Firebase Auth user UID" autocomplete="off"/>
       <span style="font-size:11px;color:var(--muted)">₹${(team.purse??TOTAL_PURSE).toFixed(2)} · ${players.length}p · ${foreign}🌍</span>
       <button class="save-team-btn" onclick="saveTeam(this.closest('.team-manage-row').dataset.teamId)">SAVE</button>
       <button class="delete-team-btn" onclick="adminDeleteTeam(this.closest('.team-manage-row').dataset.teamId)">🗑 DELETE</button>
@@ -1706,12 +1721,13 @@ function renderManageTeams(){
 async function saveTeam(id){
   if(seasonEnded||auctionState.seasonEnded){toast('🏁 Season has ended — read-only mode','red');return;}
   const name=document.getElementById(`tname-${id}`).value.trim();
-  const pass=document.getElementById(`tpass-${id}`).value.trim();
+  const authUid=document.getElementById(`tauth-${id}`).value.trim();
   if(!name){toast('Name is required','red');return;}
+  if(authUid&&Object.entries(teamsData).some(([teamId,team])=>teamId!==id&&team.authUid===authUid)){toast('This Firebase Auth UID is already linked to another team','red');return;}
   const oldName=teamsData[id]?.name||id;
-  if(DEMO()){if(!teamsData[id])teamsData[id]={...DEFAULT_TEAMS[id]};teamsData[id].name=name;if(pass)teamsData[id].pass=pass;renderTeamsOverview();renderBidsTable();}
-  else {const update={name};if(pass)update.pass=pass;await db.ref(`/teams/${id}`).update(update);}
-  addConsoleLog('system',`✏️ Team details updated by Admin`,`${id}: Name → "${name}"${oldName!==name?` (was "${oldName}")`:''}${pass?' · Password updated':''}`);
+  if(DEMO()){if(!teamsData[id])teamsData[id]={...DEFAULT_TEAMS[id]};teamsData[id].name=name;if(authUid)teamsData[id].authUid=authUid;renderTeamsOverview();renderBidsTable();}
+  else {const update={name,pass:null};if(authUid)update.authUid=authUid;else update.authUid=null;await db.ref(`/teams/${id}`).update(update);}
+  addConsoleLog('system',`✏️ Team details updated by Admin`,`${id}: Name → "${name}"${oldName!==name?` (was "${oldName}")`:''}${authUid?' · Firebase Auth UID linked':''}`);
   toast(`${name} saved!`,'green');
 }
 
@@ -1740,7 +1756,7 @@ async function adminAddTeam(){
   if(seasonEnded||auctionState.seasonEnded){toast('🏁 Season has ended — read-only mode','red');return;}
   let id=document.getElementById('new-team-id').value.trim().toLowerCase().replace(/[^a-z0-9_-]/g,'');
   let name=document.getElementById('new-team-name').value.trim();
-  const pass=document.getElementById('new-team-pass').value.trim();
+  const authUid=document.getElementById('new-team-auth-uid').value.trim();
   const purseRaw=document.getElementById('new-team-purse').value.trim();
 
   if(!id){
@@ -1751,7 +1767,8 @@ async function adminAddTeam(){
   if(id==='admin'){toast('"admin" is a reserved ID','red');return;}
   if(teamsData[id]){toast('Team ID "'+id+'" already exists','red');return;}
   if(!name) name=id.toUpperCase();
-  if(!pass){toast('Password is required for the new team','red');return;}
+  if(!authUid){toast('Create the team account in Firebase Authentication first, then enter its user UID','red');return;}
+  if(authUid===ADMIN_UID||Object.values(teamsData).some(team=>team.authUid===authUid)){toast('This Firebase Auth UID is already linked','red');return;}
 
   let purse=TOTAL_PURSE;
   if(purseRaw!==''){
@@ -1759,7 +1776,7 @@ async function adminAddTeam(){
     if(isNaN(purse)||purse<0){toast('Enter a valid purse amount','red');return;}
   }
   purse=+purse.toFixed(2);
-  const team={name,pass,purse,startPurse:purse,players:[],playerPrices:{}};
+  const team={name,authUid,purse,startPurse:purse,players:[],playerPrices:{}};
 
   if(DEMO()){
     teamsData[id]=team;
@@ -1776,7 +1793,7 @@ async function adminAddTeam(){
     }
   }
   addConsoleLog('add',`➕ New team created: ${name}`,`ID: ${id} · Starting purse: ₹${purse.toFixed(2)}${purseRaw===''?' (default)':' (custom)'}`);
-  ['new-team-id','new-team-name','new-team-pass','new-team-purse'].forEach(i=>{const e=document.getElementById(i);if(e)e.value='';});
+  ['new-team-id','new-team-name','new-team-auth-uid','new-team-purse'].forEach(i=>{const e=document.getElementById(i);if(e)e.value='';});
   toast(`${name} added with ₹${purse.toFixed(2)} purse`,'green');
 }
 
