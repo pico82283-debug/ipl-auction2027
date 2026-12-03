@@ -762,6 +762,7 @@ const FIREBASE_CONFIG = {
 
 // ═══════════════════════ CONSTANTS ═══════════════════════
 const MAX_SQUAD = 25, MIN_SQUAD = 18, MAX_FOREIGN = 8, TIMER_SECS = 90;
+const AUCTION_API_URL = 'https://ipl-auction-api.aditya-behera0306.workers.dev';
 // TOTAL_PURSE is the admin-configurable DEFAULT purse for newly created teams.
 // It is stored in Firebase at /settings/defaultPurse and kept in sync for everyone.
 let TOTAL_PURSE = 40;
@@ -773,6 +774,20 @@ const DEFAULT_TEAMS = {};
 let db=null, currentUser=null, isAdmin=false, isReadOnlyTeam=false;
 let teamsData={}, auctionState={status:'idle',currentPlayer:null,basePrice:0,bids:{},soldLog:[],timerEnd:null};
 let listeners=[], timerInterval=null, localTimerRunning=false;
+
+async function callAuctionApi(path,body){
+  const user=firebase.auth().currentUser;
+  if(!user) throw new Error('Sign in again before using team actions.');
+  const token=await user.getIdToken();
+  const response=await fetch(AUCTION_API_URL+path,{
+    method:'POST',
+    headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
+    body:JSON.stringify(body)
+  });
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok||result.ok!==true) throw new Error(result.error||'Auction service request failed.');
+  return result;
+}
 let sellInProgress=false; // lock to prevent double-sell
 let playerImages={};      // {fbKey(playerName): imageUrl | dataUrl} — stored at /playerImages
 let aucLoaded=false, lastAnnounceAt=null, announceTimer=null, pendingPhotoData=null;
@@ -818,7 +833,7 @@ async function doLogin(){
       err.textContent='This account is not linked to an auction team. Ask the administrator to link its Firebase Auth UID.';
       return;
     }
-    currentUser=teamEntry[0];isAdmin=false;isReadOnlyTeam=true;launchApp();
+    currentUser=teamEntry[0];isAdmin=false;isReadOnlyTeam=false;launchApp();
   }catch(e){
     const messages={
       'auth/invalid-email':'Enter a valid admin email address.',
@@ -1087,6 +1102,12 @@ async function initTeamsInFirebase(){
   if(!st.exists()) await db.ref('/settings/defaultPurse').set(TOTAL_PURSE);
   const as=await db.ref('/auction').get();
   if(!as.exists()) await db.ref('/auction').set({status:'idle',currentPlayer:null,basePrice:0,bids:{},soldLog:[],timerEnd:null});
+  const teams=await db.ref('/teams').get();
+  const teamAccess={};
+  Object.values(teams.val()||{}).forEach(team=>{
+    if(team&&typeof team.authUid==='string'&&team.authUid) teamAccess[team.authUid]=true;
+  });
+  await db.ref('/teamAccess').set(teamAccess);
 }
 
 // ═══════════════════════ TIMER ═══════════════════════
@@ -1309,26 +1330,15 @@ async function placeBid(amount){
     startLocalTimer(auctionState.timerEnd);
     renderCurrentPlayer(); renderBidsTable();
   } else {
-    const newTimerEnd=Date.now()+TIMER_SECS*1000;
-    // Atomic: the first bid must be the base price button (only one team can take it); later bids must beat the highest bid
-    const base=auctionState.basePrice;
-    let res;
     try{
-      res=await db.ref('/auction/bids').transaction(cur=>{
-        cur=cur||{};
-        const vals=Object.values(cur);
-        const top=vals.length?Math.max(...vals):null;
-        if(top===null){ if(amount<base) return; }
-        else if(amount<=top) return;
-        cur[currentUser]=amount;
-        return cur;
-      });
-    }catch(e){ toast('⚠️ Bid failed — check connection','red'); console.error(e); return; }
-    if(!res.committed){ toast('Someone just bid first — bid higher','red'); return; }
-    await db.ref('/auction/timerEnd').set(newTimerEnd);
+      await callAuctionApi('/api/bid',{amount});
+    }catch(e){
+      toast(e.message||'Bid failed — check connection','red');
+      return;
+    }
   }
   const teamName = teamsData[currentUser]?.name || currentUser.toUpperCase();
-  addConsoleLog('bid', `💰 ${teamName} bid ₹${amount} on ${flag(player)} ${player}`, `Purse after bid: ₹${((team.purse??TOTAL_PURSE)-amount+(auctionState.bids?.[currentUser]||0)).toFixed(2)} remaining`);
+  if(DEMO()) addConsoleLog('bid', `💰 ${teamName} bid ₹${amount} on ${flag(player)} ${player}`, `Purse after bid: ₹${((team.purse??TOTAL_PURSE)-amount+(auctionState.bids?.[currentUser]||0)).toFixed(2)} remaining`);
   toast(`Bid placed: ₹${amount}`,'green');
 }
 
@@ -1725,8 +1735,16 @@ async function saveTeam(id){
   if(!name){toast('Name is required','red');return;}
   if(authUid&&Object.entries(teamsData).some(([teamId,team])=>teamId!==id&&team.authUid===authUid)){toast('This Firebase Auth UID is already linked to another team','red');return;}
   const oldName=teamsData[id]?.name||id;
+  const oldAuthUid=teamsData[id]?.authUid||'';
   if(DEMO()){if(!teamsData[id])teamsData[id]={...DEFAULT_TEAMS[id]};teamsData[id].name=name;if(authUid)teamsData[id].authUid=authUid;renderTeamsOverview();renderBidsTable();}
-  else {const update={name,pass:null};if(authUid)update.authUid=authUid;else update.authUid=null;await db.ref(`/teams/${id}`).update(update);}
+  else {
+    const updates={};
+    updates[`/teams/${id}/name`]=name;
+    updates[`/teams/${id}/authUid`]=authUid||null;
+    if(oldAuthUid&&oldAuthUid!==authUid) updates[`/teamAccess/${oldAuthUid}`]=null;
+    if(authUid) updates[`/teamAccess/${authUid}`]=true;
+    await db.ref('/').update(updates);
+  }
   addConsoleLog('system',`✏️ Team details updated by Admin`,`${id}: Name → "${name}"${oldName!==name?` (was "${oldName}")`:''}${authUid?' · Firebase Auth UID linked':''}`);
   toast(`${name} saved!`,'green');
 }
@@ -1777,6 +1795,7 @@ async function adminAddTeam(){
   }
   purse=+purse.toFixed(2);
   const team={name,authUid,purse,startPurse:purse,players:[],playerPrices:{}};
+  let teamCreated=false;
 
   if(DEMO()){
     teamsData[id]=team;
@@ -1786,8 +1805,10 @@ async function adminAddTeam(){
       // transaction makes sure we never overwrite an existing team with the same ID
       const res=await db.ref('/teams/'+id).transaction(cur=>cur?undefined:team);
       if(!res.committed){toast('Team ID "'+id+'" already exists','red');return;}
+      teamCreated=true;
+      await db.ref('/teamAccess/'+authUid).set(true);
     } catch(e){
-      toast('⚠️ Failed to add team — check connection','red');
+      toast(teamCreated?'Team was created, but its read access was not enabled. Save the team again to retry.':'⚠️ Failed to add team — check connection','red');
       console.error('adminAddTeam failed:',e);
       return;
     }
@@ -1834,6 +1855,7 @@ async function adminDeleteTeam(id){
       const updates={};
       updates['/teams/'+id]=null;
       updates['/auction/bids/'+id]=null;
+      if(team.authUid) updates['/teamAccess/'+team.authUid]=null;
       await db.ref('/').update(updates);
     } catch(e){
       toast('⚠️ Failed to delete team: '+(e&&e.message?e.message:'check Firebase rules / connection'),'red');
@@ -3342,15 +3364,48 @@ async function sendTradeProposal(){
   const givingForeign=isForeign(tradeSelectedMine)?1:0, gettingForeign=isForeign(tradeSelectedTheirs)?1:0;
   if(myForeign-givingForeign+gettingForeign>MAX_FOREIGN){toast('Trade would exceed your foreign limit!','red');return;}
   if(theirForeign-gettingForeign+givingForeign>MAX_FOREIGN){toast('Trade would exceed their foreign limit!','red');return;}
+  if(!DEMO()){
+    try{
+      await callAuctionApi('/api/trades',{
+        action:'propose',to:targetId,offerPlayer:tradeSelectedMine,wantPlayer:tradeSelectedTheirs
+      });
+    }catch(e){
+      toast(e.message||'Trade proposal failed. Try again.','red');
+      return;
+    }
+    toast('Trade proposal sent!','green');
+    return;
+  }
   const trade={from:currentUser,to:targetId,offerPlayer:tradeSelectedMine,wantPlayer:tradeSelectedTheirs,status:'pending',timestamp:Date.now()};
   const tradeId='trade_'+Date.now();
-  if(DEMO()){ tradesData[tradeId]=trade; renderTradePanel(); updateAdminTradePanel(); }
-  else await db.ref('/trades/'+tradeId).set(trade);
+  tradesData[tradeId]=trade; renderTradePanel(); updateAdminTradePanel();
   toast('Trade proposal sent!','green');
 }
 
 async function respondTrade(tradeId,response){
   const t=tradesData[tradeId]; if(!t||t.status!=='pending') return;
+  if(!DEMO()){
+    try{
+      await callAuctionApi('/api/trades',{
+        action:response==='accepted'?'accept':'reject',tradeId
+      });
+    }catch(e){
+      toast(e.message||'Trade response failed. Try again.','red');
+      return;
+    }
+    if(response==='accepted'){
+      document.querySelector('.sold-overlay-label').textContent='TRADED!';
+      document.getElementById('so-player').textContent=t.offerPlayer+' ↔ '+t.wantPlayer;
+      document.getElementById('so-team').textContent='TRADE COMPLETE';
+      document.getElementById('so-price').textContent='';
+      document.getElementById('sold-overlay').classList.add('show');
+      setTimeout(()=>{ document.getElementById('sold-overlay').classList.remove('show'); document.querySelector('.sold-overlay-label').textContent='SOLD!'; },3000);
+      toast('Trade completed!','green');
+    }else{
+      toast('Trade declined.','red');
+    }
+    return;
+  }
   if(response==='accepted'){
     if(!teamsData[t.from]||!teamsData[t.to]){ toast('One of the teams no longer exists','red'); return; }
     const fromTeam={...teamsData[t.from]}, toTeam={...teamsData[t.to]};
@@ -3374,28 +3429,10 @@ async function respondTrade(tradeId,response){
       {player:t.wantPlayer,  team:t.from, price:tPrice||'0.00', sold:true, traded:true}
     ];
 
-    if(DEMO()){
-      teamsData[t.from]=fromTeam; teamsData[t.to]=toTeam;
-      tradesData[tradeId]={...t,status:'accepted'};
-      auctionState={...auctionState, soldLog:newLog};
-      renderTradePanel(); renderTeamsOverview(); renderMyTeam(); updateAdminTradePanel();
-    } else {
-      // Single atomic update — all or nothing
-      const tradeUpdates = {};
-      tradeUpdates[`/teams/${t.from}/players`] = fromTeam.players;
-      tradeUpdates[`/teams/${t.from}/playerPrices`] = fromTeam.playerPrices;
-      tradeUpdates[`/teams/${t.to}/players`] = toTeam.players;
-      tradeUpdates[`/teams/${t.to}/playerPrices`] = toTeam.playerPrices;
-      tradeUpdates[`/trades/${tradeId}/status`] = 'accepted';
-      tradeUpdates['/auction/soldLog'] = newLog;
-      try{
-        await db.ref('/').update(tradeUpdates);
-      } catch(e){
-        toast('⚠️ Trade failed — network error. Try again.','red');
-        console.error('Trade update failed:', e);
-        return;
-      }
-    }
+    teamsData[t.from]=fromTeam; teamsData[t.to]=toTeam;
+    tradesData[tradeId]={...t,status:'accepted'};
+    auctionState={...auctionState, soldLog:newLog};
+    renderTradePanel(); renderTeamsOverview(); renderMyTeam(); updateAdminTradePanel();
     // Flash overlay
     document.querySelector('.sold-overlay-label').textContent='TRADED!';
     document.getElementById('so-player').innerHTML=flag(t.offerPlayer)+' '+t.offerPlayer+' &#8644; '+flag(t.wantPlayer)+' '+t.wantPlayer;
@@ -3406,15 +3443,24 @@ async function respondTrade(tradeId,response){
     addConsoleLog('trade',`Trade completed: ${teamsData[t.from]?.name||t.from} gave ${t.offerPlayer} for ${t.wantPlayer} from ${teamsData[t.to]?.name||t.to}`,'Mutual agreement trade');
     toast('Trade completed!','green');
   } else {
-    if(DEMO()){ tradesData[tradeId]={...t,status:'rejected'}; renderTradePanel(); updateAdminTradePanel(); }
-    else await db.ref('/trades/'+tradeId+'/status').set('rejected');
+    tradesData[tradeId]={...t,status:'rejected'};
+    renderTradePanel(); updateAdminTradePanel();
     toast('Trade declined.','red');
   }
 }
 
 async function cancelTrade(tradeId){
-  if(DEMO()){ if(tradesData[tradeId]) tradesData[tradeId].status='cancelled'; renderTradePanel(); updateAdminTradePanel(); }
-  else await db.ref('/trades/'+tradeId+'/status').set('cancelled');
+  if(!DEMO()){
+    try{
+      await callAuctionApi('/api/trades',{action:'cancel',tradeId});
+    }catch(e){
+      toast(e.message||'Trade cancellation failed. Try again.','red');
+      return;
+    }
+  }else if(tradesData[tradeId]){
+    tradesData[tradeId].status='cancelled';
+    renderTradePanel(); updateAdminTradePanel();
+  }
   toast('Trade proposal cancelled.','red');
 }
 </script>
