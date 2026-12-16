@@ -6,27 +6,24 @@
 <title>IPL Mega Auction</title>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Rajdhani:wght@400;500;600;700&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
 <script>
-// Load the pinned Firebase SDK with Subresource Integrity verification.
+// Loads the Firebase SDK with fallbacks (some preview windows block gstatic.com but allow other CDNs)
 (function(){
-  var SOURCE='https://www.gstatic.com/firebasejs/9.22.2/';
-  var INTEGRITY={
-    app:'sha384-HLJUgAQ2oo6rdMC4QW+Oz2qQfPOtu/lzncKG4sZiq8+2W9uOa3K0b3UGpckKqv7H',
-    database:'sha384-f6/UpzjTjIXASlp20cArQsaRh1EvHVJd5kegy/gYR9W2D0a32TnEqUEiW4Zm/5O0',
-    auth:'sha384-+/4lqMnmLqwbdHXshvGDmBTeWlNoPRdjXi4ZsiBj10EhQXaTBe3RF5JZktdSjug6'
-  };
+  var SOURCES=[['https://www.gstatic.com/firebasejs/9.22.2/','.js'],['https://cdn.jsdelivr.net/npm/firebase@9.22.2/','.js'],['https://unpkg.com/firebase@9.22.2/','.js'],['https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/','.min.js']];
   var pending=null;
-  function load(src,integrity){return new Promise(function(res,rej){var s=document.createElement('script');s.src=src;s.integrity=integrity;s.crossOrigin='anonymous';s.onload=res;s.onerror=function(){rej(new Error('load failed: '+src));};document.head.appendChild(s);});}
-  function ready(){return !!(window.firebase&&window.firebase.database&&window.firebase.auth);}
+  function load(src){return new Promise(function(res,rej){var s=document.createElement('script');s.src=src;s.onload=res;s.onerror=function(){rej(new Error('load failed: '+src));};document.head.appendChild(s);});}
+  function ready(){return !!(window.firebase&&window.firebase.database);}
   window.ensureFirebase=function(){
     if(ready()) return Promise.resolve(true);
     if(pending) return pending;
     pending=(async function(){
-      try{
-        if(!(window.firebase&&window.firebase.initializeApp)) await load(SOURCE+'firebase-app-compat.js',INTEGRITY.app);
-        await load(SOURCE+'firebase-database-compat.js',INTEGRITY.database);
-        await load(SOURCE+'firebase-auth-compat.js',INTEGRITY.auth);
-        return ready();
-      }catch(e){ console.error('Firebase SDK failed integrity or network checks:',e.message); return false; }
+      for(var i=0;i<SOURCES.length;i++){
+        try{
+          if(!(window.firebase&&window.firebase.initializeApp)) await load(SOURCES[i][0]+'firebase-app-compat'+SOURCES[i][1]);
+          await load(SOURCES[i][0]+'firebase-database-compat'+SOURCES[i][1]);
+          if(ready()) return true;
+        }catch(e){ console.warn(e.message); }
+      }
+      return false;
     })().then(function(ok){ if(!ok) pending=null; return ok; });
     return pending;
   };
@@ -390,8 +387,8 @@ h1{font-family:'Bebas Neue',sans-serif;font-size:clamp(32px,6vw,64px);letter-spa
   <div class="login-box">
     <div class="login-logo">IPL<br>MEGA AUCTION</div>
     <div class="login-sub">Live Bidding Platform</div>
-    <input class="login-input" id="login-id" type="email" placeholder="Admin or team email" autocomplete="username"/>
-    <input class="login-input" id="login-pass" type="password" placeholder="Password" autocomplete="current-password"/>
+    <input class="login-input" id="login-id" type="text" placeholder="Team ID / admin" autocomplete="off"/>
+    <input class="login-input" id="login-pass" type="password" placeholder="Password"/>
     <button class="login-btn" onclick="doLogin()">ENTER AUCTION ROOM</button>
     <div class="login-err" id="login-err"></div>
   </div>
@@ -442,9 +439,6 @@ h1{font-family:'Bebas Neue',sans-serif;font-size:clamp(32px,6vw,64px);letter-spa
       <button class="logout-btn" onclick="doLogout()">LOGOUT</button>
     </div>
   </header>
-  <div id="team-readonly-notice" style="display:none;margin:0 auto 14px;max-width:1100px;padding:12px 16px;border:1px solid rgba(80,160,255,.35);border-radius:10px;background:rgba(80,160,255,.1);color:var(--blue);font-size:13px;text-align:center;">
-    TEAM ACCESS IS READ-ONLY — bidding and trades are disabled until trusted server-side auction logic is configured.
-  </div>
 
   <nav class="tabs" id="tabs">
     <button class="tab auction-tab active" data-tab="auction" onclick="showTab('auction')"><span class="live-dot"></span>LIVE AUCTION</button>
@@ -556,11 +550,11 @@ h1{font-family:'Bebas Neue',sans-serif;font-size:clamp(32px,6vw,64px);letter-spa
             <div class="add-team-row">
               <input class="team-manage-input" id="new-team-id" type="text" placeholder="Team ID (login)" autocomplete="off"/>
               <input class="team-manage-input" id="new-team-name" type="text" placeholder="Team Name" autocomplete="off"/>
-              <input class="team-manage-input" id="new-team-auth-uid" type="text" placeholder="Firebase Auth user UID" autocomplete="off"/>
+              <input class="team-manage-input" id="new-team-pass" type="text" placeholder="Password" autocomplete="off"/>
               <input class="team-manage-input" id="new-team-purse" type="number" step="0.5" min="0" placeholder="Purse (default)" style="width:140px;"/>
               <button class="admin-btn btn-green" style="margin:0;" onclick="adminAddTeam()">➕ ADD TEAM</button>
             </div>
-            <div style="font-size:11px;color:var(--muted);margin-top:8px;letter-spacing:.5px;">Create the team's Email/Password account in Firebase Authentication first, then enter its UID here. Leave Team ID blank to auto-generate. Team accounts are read-only for now.</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:8px;letter-spacing:.5px;">Leave Team ID blank to auto-generate (team6, team7…). Leave Purse blank to use the default purse. Team ID may use letters, numbers, - and _ only.</div>
           </div>
 
           <div id="team-manage-list"></div>
@@ -745,49 +739,34 @@ h1{font-family:'Bebas Neue',sans-serif;font-size:clamp(32px,6vw,64px);letter-spa
 
 <script>
 // ═══════════════════════ FIREBASE CONFIG ═══════════════════════
-// Config of the new Firebase project (ipl-auction-2027-59f20).
+// Config of the new Firebase project (ipl-2027-final).
 // If apiKey is ever set back to "YOUR_API_KEY" the app runs in local DEMO mode (no database).
 const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyDPn8ZVOYIESisCk9f4CmJ8tj_KFz0_Yd0",
-  authDomain: "ipl-auction-2027-59f20.firebaseapp.com",
+  apiKey: "AIzaSyAvJvZm8796tfqzuFzP94WYeCHiw3AS-bk",
+  authDomain: "ipl-2027-final.firebaseapp.com",
   // Realtime Database URL — must match the URL shown in Firebase Console → Build → Realtime Database.
-  // If your database is in another region it looks like https://ipl-auction-2027-59f20-default-rtdb.<region>.firebasedatabase.app
-  databaseURL: "https://ipl-auction-2027-59f20-default-rtdb.firebaseio.com",
-  projectId: "ipl-auction-2027-59f20",
-  storageBucket: "ipl-auction-2027-59f20.firebasestorage.app",
-  messagingSenderId: "495273240319",
-  appId: "1:495273240319:web:dd79119556bf883c470eca",
-  measurementId: "G-F0RVKPN8LZ"
+  // If your database is in another region it looks like https://ipl-2027-final-default-rtdb.<region>.firebasedatabase.app
+  databaseURL: "https://ipl-2027-final-default-rtdb.firebaseio.com",
+  projectId: "ipl-2027-final",
+  storageBucket: "ipl-2027-final.firebasestorage.app",
+  messagingSenderId: "772832616144",
+  appId: "1:772832616144:web:dbb9a075841203dfe788d5",
+  measurementId: "G-5SX54YCNKV"
 };
 
 // ═══════════════════════ CONSTANTS ═══════════════════════
 const MAX_SQUAD = 25, MIN_SQUAD = 18, MAX_FOREIGN = 8, TIMER_SECS = 90;
-const AUCTION_API_URL = 'https://ipl-auction-api.aditya-behera0306.workers.dev';
 // TOTAL_PURSE is the admin-configurable DEFAULT purse for newly created teams.
 // It is stored in Firebase at /settings/defaultPurse and kept in sync for everyone.
 let TOTAL_PURSE = 40;
-const ADMIN_UID = 'ctvbi67zwQT5AjIZvYvO8auzWns1';
+const ADMIN_CREDS = { id:"admin", pass:"ipl@admin2025" };
 // No built-in teams: the admin creates every team from the Manage Teams section.
 const DEFAULT_TEAMS = {};
 
 // ═══════════════════════ STATE ═══════════════════════
-let db=null, currentUser=null, isAdmin=false, isReadOnlyTeam=false;
+let db=null, currentUser=null, isAdmin=false;
 let teamsData={}, auctionState={status:'idle',currentPlayer:null,basePrice:0,bids:{},soldLog:[],timerEnd:null};
 let listeners=[], timerInterval=null, localTimerRunning=false;
-
-async function callAuctionApi(path,body){
-  const user=firebase.auth().currentUser;
-  if(!user) throw new Error('Sign in again before using team actions.');
-  const token=await user.getIdToken();
-  const response=await fetch(AUCTION_API_URL+path,{
-    method:'POST',
-    headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
-    body:JSON.stringify(body)
-  });
-  const result=await response.json().catch(()=>({}));
-  if(!response.ok||result.ok!==true) throw new Error(result.error||'Auction service request failed.');
-  return result;
-}
 let sellInProgress=false; // lock to prevent double-sell
 let playerImages={};      // {fbKey(playerName): imageUrl | dataUrl} — stored at /playerImages
 let aucLoaded=false, lastAnnounceAt=null, announceTimer=null, pendingPhotoData=null;
@@ -814,48 +793,31 @@ async function doLogin(){
   const pass=document.getElementById('login-pass').value.trim();
   const err=document.getElementById('login-err');
   err.textContent='';
-  if(!id||!pass){err.textContent='Enter your email and password.';return;}
-  if(ADMIN_UID==='REPLACE_WITH_ADMIN_FIREBASE_AUTH_UID'){err.textContent='Set ADMIN_UID in this file to your Firebase Authentication user UID before deploying.';return;}
-  if(DEMO()){err.textContent='Admin sign-in requires Firebase Authentication; configure the Firebase project first.';return;}
-  err.textContent='Connecting…';
-  if(!(await ensureFirebase())){err.textContent='Could not load the Firebase library. Check your internet connection and try again.';return;}
+  if(!id||!pass){err.textContent='Please enter ID and password.';return;}
+  if(!DEMO()){
+    err.textContent='Connecting…';
+    if(!(await ensureFirebase())){err.textContent='Could not load the Firebase library. Check your internet connection and try again.';return;}
+    err.textContent='';
+  }
+  if(id===ADMIN_CREDS.id&&pass===ADMIN_CREDS.pass){currentUser='admin';isAdmin=true;if(!DEMO()&&!db){if(!initFirebase()){err.textContent='Database connection failed.';currentUser=null;isAdmin=false;return;}}launchApp();return;}
+  if(DEMO()){
+    if(DEFAULT_TEAMS[id]&&DEFAULT_TEAMS[id].pass===pass){currentUser=id;isAdmin=false;launchApp();return;}
+    err.textContent='Invalid credentials.';return;
+  }
   if(!initFirebase()){err.textContent='Database connection failed.';return;}
   try{
-    const credential=await firebase.auth().signInWithEmailAndPassword(id,pass);
-    if(credential.user.uid===ADMIN_UID){
-      currentUser='admin';isAdmin=true;isReadOnlyTeam=false;launchApp();return;
-    }
-    const teamsSnapshot=await db.ref('/teams').get();
-    const teams=teamsSnapshot.val()||{};
-    const teamEntry=Object.entries(teams).find(([,team])=>team&&team.authUid===credential.user.uid);
-    if(!teamEntry){
-      await firebase.auth().signOut();
-      err.textContent='This account is not linked to an auction team. Ask the administrator to link its Firebase Auth UID.';
-      return;
-    }
-    currentUser=teamEntry[0];isAdmin=false;isReadOnlyTeam=false;launchApp();
-  }catch(e){
-    const messages={
-      'auth/invalid-email':'Enter a valid admin email address.',
-      'auth/invalid-credential':'Incorrect email or password.',
-      'auth/user-disabled':'This account is disabled.',
-      'auth/too-many-requests':'Too many attempts. Wait a while, then try again.'
-    };
-    err.textContent=messages[e.code]||'Sign-in failed. Check your connection and Firebase Authentication settings.';
-    if(firebase.auth().currentUser) await firebase.auth().signOut().catch(signOutError=>console.error('Failed to clear unlinked authentication session:',signOutError));
-    console.error('Firebase Authentication sign-in failed:',e.code||e.message);
-  }
+    // Team IDs are sanitised on creation, but guard against characters Firebase rejects in paths
+    if(/[.#$\[\]\/]/.test(id)){err.textContent='Team ID not found.';return;}
+    const snap=await db.ref(`/teams/${id}`).get();
+    if(snap.exists()&&snap.val().pass===pass){currentUser=id;isAdmin=false;launchApp();}
+    else err.textContent=snap.exists()?'Incorrect password.':'Team ID not found.';
+  }catch(e){err.textContent='Connection error. Try again.';}
 }
 
-async function doLogout(){
-  if(!DEMO()&&window.firebase?.auth){
-    try{ await firebase.auth().signOut(); }
-    catch(e){ console.error('Firebase Authentication sign-out failed:',e); }
-  }
+function doLogout(){
   stopTimer();
   listeners.forEach(fn=>fn()); listeners=[];
-  currentUser=null; isAdmin=false; isReadOnlyTeam=false; sellInProgress=false;
-  document.getElementById('team-readonly-notice').style.display='none';
+  currentUser=null; isAdmin=false; sellInProgress=false;
   document.getElementById('admin-panel').style.display='none';
   document.getElementById('admin-trade-box').style.display='none';
   document.getElementById('reset-modal').style.display='none';
@@ -893,9 +855,8 @@ function launchApp(){
     document.getElementById('trade-tab-btn').style.display='none';
   } else {
     document.getElementById('myteam-tab-btn').style.display='';
-    document.getElementById('trade-tab-btn').style.display=isReadOnlyTeam?'none':'';
+    document.getElementById('trade-tab-btn').style.display='';
   }
-  document.getElementById('team-readonly-notice').style.display=isReadOnlyTeam?'block':'none';
   if(isAdmin){
     document.getElementById('squad-manager-section').style.display='block';
     document.getElementById('manage-teams-section').style.display='block';
@@ -1031,8 +992,6 @@ function setupFirebaseListeners(){
     // Deep-merge to ensure players arrays and playerPrices are never lost
     const repairUpdates={};
     Object.keys(fresh).forEach(id=>{
-      if(fresh[id].pass!==undefined){ repairUpdates['/teams/'+id+'/pass']=null; delete fresh[id].pass; }
-      if(fresh[id].password!==undefined){ repairUpdates['/teams/'+id+'/password']=null; delete fresh[id].password; }
       // Firebase sometimes converts arrays to objects — always force to array
       if(!fresh[id].players) fresh[id].players=[];
       else if(!Array.isArray(fresh[id].players)){
@@ -1102,12 +1061,6 @@ async function initTeamsInFirebase(){
   if(!st.exists()) await db.ref('/settings/defaultPurse').set(TOTAL_PURSE);
   const as=await db.ref('/auction').get();
   if(!as.exists()) await db.ref('/auction').set({status:'idle',currentPlayer:null,basePrice:0,bids:{},soldLog:[],timerEnd:null});
-  const teams=await db.ref('/teams').get();
-  const teamAccess={};
-  Object.values(teams.val()||{}).forEach(team=>{
-    if(team&&typeof team.authUid==='string'&&team.authUid) teamAccess[team.authUid]=true;
-  });
-  await db.ref('/teamAccess').set(teamAccess);
 }
 
 // ═══════════════════════ TIMER ═══════════════════════
@@ -1199,7 +1152,7 @@ function renderTeamsOverview(){
     const foreignCount=players.filter(p=>isForeign(p)).length;
     const isMe=id===currentUser;
     html+=`<div class="team-purse-card" style="${isMe?'border-color:rgba(255,184,0,.5);':''}" >
-      <div class="team-purse-name" style="${isMe?'color:var(--gold);':''}">${escHtml(team.name||id.toUpperCase())}${isMe?' <span style="font-size:9px;color:var(--muted);">(YOU)</span>':''}</div>
+      <div class="team-purse-name" style="${isMe?'color:var(--gold);':''}">${team.name||id.toUpperCase()}${isMe?' <span style="font-size:9px;color:var(--muted);">(YOU)</span>':''}</div>
       <div class="team-purse-val">₹${purse.toFixed(2)}</div>
       <div class="team-purse-label">PURSE REMAINING</div>
       <div class="purse-bar-wrap"><div class="purse-bar${pct<25?' low':''}" style="width:${pct}%"></div></div>
@@ -1232,14 +1185,14 @@ function renderCurrentPlayer(){
   if(top){
     document.getElementById('auc-current-bid').textContent='₹'+top[1].toFixed(2);
     const tn=teamsData[top[0]]?.name||top[0].toUpperCase();
-    document.getElementById('auc-leading-tag').innerHTML=`<span class="leading-team">🏆 ${escHtml(tn)}</span>`;
+    document.getElementById('auc-leading-tag').innerHTML=`<span class="leading-team">🏆 ${tn}</span>`;
   } else {
     document.getElementById('auc-current-bid').textContent='—';   // updates to the base price once a team takes it
     document.getElementById('auc-leading-tag').innerHTML=`<span class="no-bid-tag">NO BID YET</span>`;
   }
 
   // Bid section
-  if(!isAdmin&&!isReadOnlyTeam&&auc.status==='live'){
+  if(!isAdmin&&auc.status==='live'){
     document.getElementById('bid-section').style.display='block';
     updateMyWallet();
     const team=teamsData[currentUser]||{};
@@ -1303,7 +1256,6 @@ function updateMyWallet(){
 async function placeBid(amount){
   if(seasonEnded||auctionState.seasonEnded){toast('🏁 Season has ended — read-only mode','red');return;}
   if(!currentUser||isAdmin) return;
-  if(isReadOnlyTeam){toast('Team accounts are read-only until trusted bidding is configured','red');return;}
   const team=teamsData[currentUser]||{};
   const players=team.players||[];
   const foreignCount=players.filter(p=>isForeign(p)).length;
@@ -1330,15 +1282,26 @@ async function placeBid(amount){
     startLocalTimer(auctionState.timerEnd);
     renderCurrentPlayer(); renderBidsTable();
   } else {
+    const newTimerEnd=Date.now()+TIMER_SECS*1000;
+    // Atomic: the first bid must be the base price button (only one team can take it); later bids must beat the highest bid
+    const base=auctionState.basePrice;
+    let res;
     try{
-      await callAuctionApi('/api/bid',{amount});
-    }catch(e){
-      toast(e.message||'Bid failed — check connection','red');
-      return;
-    }
+      res=await db.ref('/auction/bids').transaction(cur=>{
+        cur=cur||{};
+        const vals=Object.values(cur);
+        const top=vals.length?Math.max(...vals):null;
+        if(top===null){ if(amount<base) return; }
+        else if(amount<=top) return;
+        cur[currentUser]=amount;
+        return cur;
+      });
+    }catch(e){ toast('⚠️ Bid failed — check connection','red'); console.error(e); return; }
+    if(!res.committed){ toast('Someone just bid first — bid higher','red'); return; }
+    await db.ref('/auction/timerEnd').set(newTimerEnd);
   }
   const teamName = teamsData[currentUser]?.name || currentUser.toUpperCase();
-  if(DEMO()) addConsoleLog('bid', `💰 ${teamName} bid ₹${amount} on ${flag(player)} ${player}`, `Purse after bid: ₹${((team.purse??TOTAL_PURSE)-amount+(auctionState.bids?.[currentUser]||0)).toFixed(2)} remaining`);
+  addConsoleLog('bid', `💰 ${teamName} bid ₹${amount} on ${flag(player)} ${player}`, `Purse after bid: ₹${((team.purse??TOTAL_PURSE)-amount+(auctionState.bids?.[currentUser]||0)).toFixed(2)} remaining`);
   toast(`Bid placed: ₹${amount}`,'green');
 }
 
@@ -1357,7 +1320,7 @@ function renderBidsTable(){
     const players=team.players||[];
     const foreignCount=players.filter(p=>isForeign(p)).length;
     html+=`<tr class="${isTop?'leading':''}">
-      <td><span style="font-weight:700">${escHtml(team.name||id.toUpperCase())}</span>${id===currentUser?' <span style="font-size:10px;color:var(--muted)">(YOU)</span>':''}${isTop?' <span style="font-size:10px;color:var(--green)">▲ LEADING</span>':''}</td>
+      <td><span style="font-weight:700">${team.name||id.toUpperCase()}</span>${id===currentUser?' <span style="font-size:10px;color:var(--muted)">(YOU)</span>':''}${isTop?' <span style="font-size:10px;color:var(--green)">▲ LEADING</span>':''}</td>
       <td><span class="bid-amount${isTop?' top':''}">${bid!==undefined?'₹'+bid.toFixed(2):'—'}</span></td>
       <td><span style="font-family:'Orbitron',monospace;font-size:11px;color:${purse<5?'var(--red)':'var(--text)'}">₹${purse.toFixed(2)}</span><div class="purse-bar-wrap"><div class="purse-bar${pct<25?' low':''}" style="width:${pct}%"></div></div></td>
       <td style="font-family:'Orbitron',monospace;font-size:11px;color:${players.length>=MAX_SQUAD?'var(--red)':'var(--text)'}">${players.length}/${MAX_SQUAD}</td>
@@ -1377,9 +1340,9 @@ function renderSoldLog(){
   log.forEach(entry=>{
     const tn=teamsData[entry.team]?.name||(entry.team||'').toUpperCase();
     if(entry.sold){
-      html+=`<div class="sold-row"><span class="sold-player">${escHtml(entry.player)} ${flag(entry.player)}</span><span class="sold-team-tag">${escHtml(tn)}</span><span class="sold-price-tag">₹${escHtml(entry.price)}</span></div>`;
+      html+=`<div class="sold-row"><span class="sold-player">${entry.player} ${flag(entry.player)}</span><span class="sold-team-tag">${tn}</span><span class="sold-price-tag">₹${entry.price}</span></div>`;
     } else {
-      html+=`<div class="sold-row"><span class="sold-player" style="color:var(--muted)">${escHtml(entry.player)} ${flag(entry.player)}</span><span class="unsold-tag">UNSOLD</span></div>`;
+      html+=`<div class="sold-row"><span class="sold-player" style="color:var(--muted)">${entry.player} ${flag(entry.player)}</span><span class="unsold-tag">UNSOLD</span></div>`;
     }
   });
   el.innerHTML=html;
@@ -1400,7 +1363,7 @@ function renderMyTeam(){
 
   // My team header
   let html=`<div class="squad-header">
-    <div class="squad-team-name">${escHtml(team.name||currentUser.toUpperCase())}</div>
+    <div class="squad-team-name">${team.name||currentUser.toUpperCase()}</div>
     <div class="squad-stats">
       <div class="squad-stat"><div class="squad-stat-num" style="color:var(--gold)">₹${purse.toFixed(2)}</div><div class="squad-stat-label">Purse Left</div></div>
       <div class="squad-stat"><div class="squad-stat-num" style="color:var(--green)">${players.length}</div><div class="squad-stat-label">Players</div></div>
@@ -1428,7 +1391,7 @@ function renderMyTeam(){
       html+=`<div class="squad-player-chip">
         <span class="squad-player-no">${String(i+1).padStart(2,'0')}</span>
         <span style="font-size:14px;">${flag(p)}</span>
-        <span class="squad-player-name">${escHtml(p)}</span>
+        <span class="squad-player-name">${p}</span>
         ${isFore?'<span class="foreign-badge">FOREIGN</span>':'<span class="india-badge">DOMESTIC</span>'}
         ${price?`<span class="squad-player-price">₹${price}</span>`:''}
       </div>`;
@@ -1454,7 +1417,7 @@ function renderMyTeam(){
     const tForeign=tPlayers.filter(p=>isForeign(p)).length;
     html+=`<div class="other-team-card">
       <div class="other-team-header">
-        <div class="other-team-name">${escHtml(t.name||id.toUpperCase())}</div>
+        <div class="other-team-name">${t.name||id.toUpperCase()}</div>
         <div class="other-team-meta">
           <span>🏏 ${tPlayers.length}/${MAX_SQUAD}</span>
           <span>🌍 ${tForeign}/${MAX_FOREIGN}</span>
@@ -1469,7 +1432,7 @@ function renderMyTeam(){
         html+=`<div class="squad-player-chip">
           <span class="squad-player-no">${String(i+1).padStart(2,'0')}</span>
           <span style="font-size:13px;">${flag(p)}</span>
-          <span class="squad-player-name">${escHtml(p)}</span>
+          <span class="squad-player-name">${p}</span>
           ${isFore?'<span class="foreign-badge">FOREIGN</span>':''}
           ${price?`<span class="squad-player-price">₹${price}</span>`:''}
         </div>`;
@@ -1715,13 +1678,13 @@ function renderManageTeams(){
   Object.entries(teams).forEach(([id,team])=>{
     const players=team.players||[];
     const foreign=players.filter(p=>isForeign(p)).length;
-    html+=`<div class="team-manage-row" data-team-id="${escAttr(id)}">
-      <span class="team-id-badge">${escHtml(id)}</span>
-      <input class="team-manage-input" id="tname-${escAttr(id)}" value="${escAttr(team.name||id.toUpperCase())}" placeholder="Team Name"/>
-      <input class="team-manage-input" id="tauth-${escAttr(id)}" value="${escAttr(team.authUid||'')}" placeholder="Firebase Auth user UID" autocomplete="off"/>
+    html+=`<div class="team-manage-row">
+      <span class="team-id-badge">${id}</span>
+      <input class="team-manage-input" id="tname-${id}" value="${(team.name||id.toUpperCase()).replace(/"/g,'&quot;')}" placeholder="Team Name"/>
+      <input class="team-manage-input" id="tpass-${id}" value="${(team.pass||'').replace(/"/g,'&quot;')}" placeholder="Password" type="text"/>
       <span style="font-size:11px;color:var(--muted)">₹${(team.purse??TOTAL_PURSE).toFixed(2)} · ${players.length}p · ${foreign}🌍</span>
-      <button class="save-team-btn" onclick="saveTeam(this.closest('.team-manage-row').dataset.teamId)">SAVE</button>
-      <button class="delete-team-btn" onclick="adminDeleteTeam(this.closest('.team-manage-row').dataset.teamId)">🗑 DELETE</button>
+      <button class="save-team-btn" onclick="saveTeam('${id}')">SAVE</button>
+      <button class="delete-team-btn" onclick="adminDeleteTeam('${id}')">🗑 DELETE</button>
     </div>`;
   });
   if(!html) html='<div style="color:var(--muted);font-size:13px;padding:10px 0;text-align:center;">No teams yet — add one above.</div>';
@@ -1731,21 +1694,12 @@ function renderManageTeams(){
 async function saveTeam(id){
   if(seasonEnded||auctionState.seasonEnded){toast('🏁 Season has ended — read-only mode','red');return;}
   const name=document.getElementById(`tname-${id}`).value.trim();
-  const authUid=document.getElementById(`tauth-${id}`).value.trim();
-  if(!name){toast('Name is required','red');return;}
-  if(authUid&&Object.entries(teamsData).some(([teamId,team])=>teamId!==id&&team.authUid===authUid)){toast('This Firebase Auth UID is already linked to another team','red');return;}
+  const pass=document.getElementById(`tpass-${id}`).value.trim();
+  if(!name||!pass){toast('Name and password required','red');return;}
   const oldName=teamsData[id]?.name||id;
-  const oldAuthUid=teamsData[id]?.authUid||'';
-  if(DEMO()){if(!teamsData[id])teamsData[id]={...DEFAULT_TEAMS[id]};teamsData[id].name=name;if(authUid)teamsData[id].authUid=authUid;renderTeamsOverview();renderBidsTable();}
-  else {
-    const updates={};
-    updates[`/teams/${id}/name`]=name;
-    updates[`/teams/${id}/authUid`]=authUid||null;
-    if(oldAuthUid&&oldAuthUid!==authUid) updates[`/teamAccess/${oldAuthUid}`]=null;
-    if(authUid) updates[`/teamAccess/${authUid}`]=true;
-    await db.ref('/').update(updates);
-  }
-  addConsoleLog('system',`✏️ Team details updated by Admin`,`${id}: Name → "${name}"${oldName!==name?` (was "${oldName}")`:''}${authUid?' · Firebase Auth UID linked':''}`);
+  if(DEMO()){if(!teamsData[id])teamsData[id]={...DEFAULT_TEAMS[id]};teamsData[id].name=name;teamsData[id].pass=pass;renderTeamsOverview();renderBidsTable();}
+  else await db.ref(`/teams/${id}`).update({name,pass});
+  addConsoleLog('system',`✏️ Team details updated by Admin`,`${id}: Name → "${name}"${oldName!==name?` (was "${oldName}")`:''} · Password updated`);
   toast(`${name} saved!`,'green');
 }
 
@@ -1774,7 +1728,7 @@ async function adminAddTeam(){
   if(seasonEnded||auctionState.seasonEnded){toast('🏁 Season has ended — read-only mode','red');return;}
   let id=document.getElementById('new-team-id').value.trim().toLowerCase().replace(/[^a-z0-9_-]/g,'');
   let name=document.getElementById('new-team-name').value.trim();
-  const authUid=document.getElementById('new-team-auth-uid').value.trim();
+  const pass=document.getElementById('new-team-pass').value.trim();
   const purseRaw=document.getElementById('new-team-purse').value.trim();
 
   if(!id){
@@ -1782,11 +1736,10 @@ async function adminAddTeam(){
     while(teamsData['team'+n]) n++;
     id='team'+n;
   }
-  if(id==='admin'){toast('"admin" is a reserved ID','red');return;}
+  if(id===ADMIN_CREDS.id){toast('"admin" is a reserved ID','red');return;}
   if(teamsData[id]){toast('Team ID "'+id+'" already exists','red');return;}
   if(!name) name=id.toUpperCase();
-  if(!authUid){toast('Create the team account in Firebase Authentication first, then enter its user UID','red');return;}
-  if(authUid===ADMIN_UID||Object.values(teamsData).some(team=>team.authUid===authUid)){toast('This Firebase Auth UID is already linked','red');return;}
+  if(!pass){toast('Password is required for the new team','red');return;}
 
   let purse=TOTAL_PURSE;
   if(purseRaw!==''){
@@ -1794,8 +1747,7 @@ async function adminAddTeam(){
     if(isNaN(purse)||purse<0){toast('Enter a valid purse amount','red');return;}
   }
   purse=+purse.toFixed(2);
-  const team={name,authUid,purse,startPurse:purse,players:[],playerPrices:{}};
-  let teamCreated=false;
+  const team={name,pass,purse,startPurse:purse,players:[],playerPrices:{}};
 
   if(DEMO()){
     teamsData[id]=team;
@@ -1805,16 +1757,14 @@ async function adminAddTeam(){
       // transaction makes sure we never overwrite an existing team with the same ID
       const res=await db.ref('/teams/'+id).transaction(cur=>cur?undefined:team);
       if(!res.committed){toast('Team ID "'+id+'" already exists','red');return;}
-      teamCreated=true;
-      await db.ref('/teamAccess/'+authUid).set(true);
     } catch(e){
-      toast(teamCreated?'Team was created, but its read access was not enabled. Save the team again to retry.':'⚠️ Failed to add team — check connection','red');
+      toast('⚠️ Failed to add team — check connection','red');
       console.error('adminAddTeam failed:',e);
       return;
     }
   }
   addConsoleLog('add',`➕ New team created: ${name}`,`ID: ${id} · Starting purse: ₹${purse.toFixed(2)}${purseRaw===''?' (default)':' (custom)'}`);
-  ['new-team-id','new-team-name','new-team-auth-uid','new-team-purse'].forEach(i=>{const e=document.getElementById(i);if(e)e.value='';});
+  ['new-team-id','new-team-name','new-team-pass','new-team-purse'].forEach(i=>{const e=document.getElementById(i);if(e)e.value='';});
   toast(`${name} added with ₹${purse.toFixed(2)} purse`,'green');
 }
 
@@ -1855,7 +1805,6 @@ async function adminDeleteTeam(id){
       const updates={};
       updates['/teams/'+id]=null;
       updates['/auction/bids/'+id]=null;
-      if(team.authUid) updates['/teamAccess/'+team.authUid]=null;
       await db.ref('/').update(updates);
     } catch(e){
       toast('⚠️ Failed to delete team: '+(e&&e.message?e.message:'check Firebase rules / connection'),'red');
@@ -2085,8 +2034,7 @@ function updateAdminLiveToggle(){
 
 
 // ═══════════════════════ PLAYER PHOTO + ANNOUNCEMENT REVEAL ═══════════════════════
-function escHtml(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
-function escAttr(s){ return escHtml(s); }
+function escAttr(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 
 // Animated initials avatar — used whenever no photo has been added for a player
 function avatarHtml(name){
@@ -2264,7 +2212,7 @@ function renderUnsoldPanel(){
         ${players.map((p,i)=>`<div class="player-chip" style="border-color:rgba(255,107,107,.2);">
           <span class="player-num">${String(i+1).padStart(2,'0')}</span>
           <div style="display:flex;flex-direction:column;min-width:0;">
-            <span class="player-name">${escHtml(p)}${isForeign(p)?' <span style=\"font-size:9px\">✈</span>':''}</span>
+            <span class="player-name">${p}${isForeign(p)?' <span style=\"font-size:9px\">✈</span>':''}</span>
             <span style="font-size:9px;color:var(--gold);">${getBasePrice(p)}</span>
           </div>
           <span class="flag">${flag(p)}</span>
@@ -2358,12 +2306,12 @@ async function confirmFullReset(){
   if(!isAdmin){toast('Access denied','red');return;}
   document.getElementById('reset-modal').style.display = 'none';
 
-  // Preserve team identity mappings, but never recreate legacy database passwords.
+  // Build fresh teams — keep names and passwords, reset purse/players to the current DEFAULT purse
   const freshTeams = {};
   Object.entries(teamsData).forEach(([id, team])=>{
     freshTeams[id] = {
       name: team.name || DEFAULT_TEAMS[id]?.name || id.toUpperCase(),
-      authUid: team.authUid || null,
+      pass: team.pass || DEFAULT_TEAMS[id]?.pass || id+'pass',
       purse: TOTAL_PURSE,
       startPurse: TOTAL_PURSE,
       players: [],
@@ -2523,7 +2471,7 @@ function renderAllSquadsPanel(){
       <!-- Team Header -->
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
         <div>
-          <div style="font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:2px;color:#a050ff;">${escHtml(team.name||id.toUpperCase())}</div>
+          <div style="font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:2px;color:#a050ff;">${team.name||id.toUpperCase()}</div>
           <div style="font-size:10px;color:var(--muted);letter-spacing:1px;">${id.toUpperCase()}</div>
         </div>
         <div style="text-align:right;">
@@ -2561,13 +2509,14 @@ function renderAllSquadsPanel(){
             ${arr.map(p=>{
               const price = getPriceFromPrices(team.playerPrices||{},p);
               const isTraded = (auctionState.soldLog||[]).find(e=>e.player===p&&e.traded);
+              const safeP = p.replace(/'/g,"&apos;");
               return `<div style="background:var(--surface);border:1px solid ${isForeign(p)?'rgba(80,160,255,.2)':'rgba(255,255,255,.07)'};border-radius:7px;padding:5px 10px;font-size:12px;display:flex;align-items:center;gap:6px;">
                 <span>${flag(p)}</span>
-                <span style="font-weight:600;flex:1;">${escHtml(p)}</span>
+                <span style="font-weight:600;flex:1;">${p}</span>
                 ${isForeign(p)?'<span style="font-size:9px;color:var(--blue);">✈</span>':''}
                 ${isTraded?'<span style="font-size:9px;color:#ff9f50;">🔄</span>':''}
                 ${price?`<span style="font-size:9px;color:var(--gold);font-family:'Orbitron',monospace;">₹${price}</span>`:''}
-                <button data-team-id="${escAttr(id)}" data-player="${escAttr(p)}" onclick="quickRemovePlayer(this.dataset.teamId,this.dataset.player)" style="background:rgba(255,68,68,.15);border:1px solid rgba(255,68,68,.3);color:var(--red);border-radius:5px;padding:2px 7px;font-size:10px;cursor:pointer;letter-spacing:1px;font-family:'Rajdhani',sans-serif;font-weight:700;">✕ REMOVE</button>
+                <button onclick="quickRemovePlayer('${id}','${safeP}')" style="background:rgba(255,68,68,.15);border:1px solid rgba(255,68,68,.3);color:var(--red);border-radius:5px;padding:2px 7px;font-size:10px;cursor:pointer;letter-spacing:1px;font-family:'Rajdhani',sans-serif;font-weight:700;">✕ REMOVE</button>
               </div>`;
             }).join('')}
           </div>
@@ -2851,8 +2800,8 @@ function renderInjuredPanel(){
       html+=`<div style="background:var(--card-bg);border:1px solid rgba(255,159,80,.2);border-radius:12px;padding:14px 18px;display:flex;align-items:center;gap:12px;">
         <span style="font-size:22px;">${flag(p.name)}</span>
         <div style="flex:1;">
-          <div style="font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:1px;">${escHtml(p.name)}${isForeign(p.name)?' <span style="font-size:10px;color:var(--blue);">✈</span>':''}</div>
-          <div style="font-size:11px;color:var(--muted);margin-top:2px;">${escHtml(p.role||'')} · Was in ${escHtml(teamName)} · Bought at ₹${escHtml(p.price)}</div>
+          <div style="font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:1px;">${p.name}${isForeign(p.name)?' <span style="font-size:10px;color:var(--blue);">✈</span>':''}</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:2px;">${p.role||''} · Was in ${teamName} · Bought at ₹${p.price}</div>
         </div>
         <span style="background:rgba(255,159,80,.15);border:1px solid rgba(255,159,80,.3);color:#ff9f50;border-radius:6px;padding:4px 10px;font-size:11px;font-weight:700;letter-spacing:1px;">INJURED</span>
         ${isAdmin?`<button onclick="removeFromInjured(${i})" style="background:rgba(255,68,68,.1);border:1px solid rgba(255,68,68,.3);color:var(--red);border-radius:6px;padding:5px 10px;font-size:11px;cursor:pointer;font-weight:700;">✕ REMOVE</button>`:''}
@@ -2944,9 +2893,9 @@ function renderConsoleLogs(){
         <div class="console-time">${dateStr}<br>${timeStr}</div>
         <div class="console-icon">${icon}</div>
         <div class="console-msg">
-          ${escHtml(entry.msg)}
+          ${entry.msg}
           <span class="console-tag ${tClass}">${tLabel}</span>
-          ${entry.details?`<div style="font-size:11px;color:var(--muted);margin-top:3px;letter-spacing:0.5px;">${escHtml(entry.details)}</div>`:''}
+          ${entry.details?`<div style="font-size:11px;color:var(--muted);margin-top:3px;letter-spacing:0.5px;">${entry.details}</div>`:''}
         </div>
       </div>`;
     });
@@ -2967,7 +2916,7 @@ function renderSquadManager(){
     const foreignCount = players.filter(p=>isForeign(p)).length;
     html+=`<div class="admin-squad-team">
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-        <div class="admin-squad-team-name">${escHtml(team.name||id.toUpperCase())}
+        <div class="admin-squad-team-name">${team.name||id.toUpperCase()}
           <span style="font-size:12px;color:var(--muted);font-family:'Rajdhani',sans-serif;">
             · ${players.length}/${MAX_SQUAD} players · ${foreignCount}/${MAX_FOREIGN} foreign · ₹${purse.toFixed(2)}
           </span>
@@ -2980,7 +2929,7 @@ function renderSquadManager(){
         const safeP = p.replace(/'/g,'&apos;');
         html+=`<div class="admin-player-row">
           <span style="font-size:13px;">${flag(p)}</span>
-          <span style="font-size:13px;font-weight:600;flex:1;">${escHtml(p)}</span>
+          <span style="font-size:13px;font-weight:600;flex:1;">${p}</span>
           ${isForeign(p)?'<span class="foreign-badge">INT</span>':'<span class="india-badge">IND</span>'}
           ${price?`<span style="font-family:'Orbitron',monospace;font-size:10px;color:var(--gold);">₹${price}</span>`:'<span style="font-size:10px;color:var(--muted);">no price</span>'}
           <button class="admin-remove-btn" onclick="adminRemovePlayer('${id}','${safeP}')">🗑 REMOVE</button>
@@ -3221,21 +3170,21 @@ function renderTradeHistory(){
     html+=`<div style="background:var(--card-bg);border:1px solid ${isSuccess?'rgba(50,220,150,.2)':'rgba(255,68,68,.15)'};border-radius:14px;padding:16px 18px;margin-bottom:10px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <span style="font-family:'Bebas Neue',sans-serif;font-size:16px;color:var(--text);">${escHtml(fn)}</span>
+          <span style="font-family:'Bebas Neue',sans-serif;font-size:16px;color:var(--text);">${fn}</span>
           <span style="font-size:11px;color:var(--muted);">proposed to</span>
-          <span style="font-family:'Bebas Neue',sans-serif;font-size:16px;color:var(--text);">${escHtml(tn)}</span>
+          <span style="font-family:'Bebas Neue',sans-serif;font-size:16px;color:var(--text);">${tn}</span>
         </div>
         <span style="background:${statusBg};color:${statusColor};border:1px solid ${statusBorder};border-radius:8px;padding:4px 12px;font-size:11px;font-weight:700;letter-spacing:1px;">${statusLabel}</span>
       </div>
       <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
         <div style="background:var(--surface);border:1px solid rgba(255,159,80,.25);border-radius:8px;padding:8px 14px;text-align:center;">
-          <div style="font-size:9px;letter-spacing:2px;color:var(--muted);margin-bottom:4px;">${escHtml(fn)} OFFERED</div>
-          <div style="font-size:13px;font-weight:700;color:#ff9f50;">${flag(t.offerPlayer)} ${escHtml(t.offerPlayer)}</div>
+          <div style="font-size:9px;letter-spacing:2px;color:var(--muted);margin-bottom:4px;">${fn} OFFERED</div>
+          <div style="font-size:13px;font-weight:700;color:#ff9f50;">${flag(t.offerPlayer)} ${t.offerPlayer}</div>
         </div>
         <div style="font-size:20px;color:var(--muted);">⇄</div>
         <div style="background:var(--surface);border:1px solid rgba(255,159,80,.25);border-radius:8px;padding:8px 14px;text-align:center;">
-          <div style="font-size:9px;letter-spacing:2px;color:var(--muted);margin-bottom:4px;">${escHtml(tn)} OFFERED</div>
-          <div style="font-size:13px;font-weight:700;color:#ff9f50;">${flag(t.wantPlayer)} ${escHtml(t.wantPlayer)}</div>
+          <div style="font-size:9px;letter-spacing:2px;color:var(--muted);margin-bottom:4px;">${tn} OFFERED</div>
+          <div style="font-size:13px;font-weight:700;color:#ff9f50;">${flag(t.wantPlayer)} ${t.wantPlayer}</div>
         </div>
         ${isSuccess?`<div style="margin-left:auto;font-size:11px;color:var(--green);letter-spacing:1px;">Players swapped ✓</div>`:''}
       </div>
@@ -3270,16 +3219,16 @@ function updateAdminTradePanel(){
       <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
         <div style="text-align:center;min-width:100px;">
           <div style="font-size:9px;letter-spacing:2px;color:var(--muted);margin-bottom:4px;">FROM</div>
-          <div style="font-family:'Bebas Neue',sans-serif;font-size:16px;color:var(--text);">${escHtml(fn)}</div>
-          <div style="background:rgba(255,159,80,.15);border:1px solid rgba(255,159,80,.4);border-radius:6px;padding:5px 10px;font-size:12px;font-weight:700;color:#ff9f50;margin-top:5px;">${flag(t.offerPlayer)} ${escHtml(t.offerPlayer)}</div>
+          <div style="font-family:'Bebas Neue',sans-serif;font-size:16px;color:var(--text);">${fn}</div>
+          <div style="background:rgba(255,159,80,.15);border:1px solid rgba(255,159,80,.4);border-radius:6px;padding:5px 10px;font-size:12px;font-weight:700;color:#ff9f50;margin-top:5px;">${flag(t.offerPlayer)} ${t.offerPlayer}</div>
         </div>
         <div style="font-size:24px;color:#ff9f50;flex-shrink:0;">⇄</div>
         <div style="text-align:center;min-width:100px;">
           <div style="font-size:9px;letter-spacing:2px;color:var(--muted);margin-bottom:4px;">TO</div>
-          <div style="font-family:'Bebas Neue',sans-serif;font-size:16px;color:var(--text);">${escHtml(tn)}</div>
-          <div style="background:rgba(255,159,80,.15);border:1px solid rgba(255,159,80,.4);border-radius:6px;padding:5px 10px;font-size:12px;font-weight:700;color:#ff9f50;margin-top:5px;">${flag(t.wantPlayer)} ${escHtml(t.wantPlayer)}</div>
+          <div style="font-family:'Bebas Neue',sans-serif;font-size:16px;color:var(--text);">${tn}</div>
+          <div style="background:rgba(255,159,80,.15);border:1px solid rgba(255,159,80,.4);border-radius:6px;padding:5px 10px;font-size:12px;font-weight:700;color:#ff9f50;margin-top:5px;">${flag(t.wantPlayer)} ${t.wantPlayer}</div>
         </div>
-        <div style="margin-left:auto;font-size:10px;color:var(--muted);letter-spacing:1px;text-align:right;">⏳ Awaiting<br><strong style="color:var(--text);">${escHtml(tn)}</strong></div>
+        <div style="margin-left:auto;font-size:10px;color:var(--muted);letter-spacing:1px;text-align:right;">⏳ Awaiting<br><strong style="color:var(--text);">${tn}</strong></div>
       </div>
     </div>`;
   });
@@ -3302,13 +3251,13 @@ function renderTradePanel(){
   // Incoming
   incomingTrades.forEach(([tid,t])=>{
     const fromName=teamsData[t.from]?.name||t.from;
-    html+=`<div class="trade-request-card"><div class="trade-request-title">&#128233; INCOMING TRADE REQUEST</div><div style="font-size:13px;color:var(--muted);margin-bottom:10px;letter-spacing:1px;">FROM: <strong style="color:var(--text)">${escHtml(fromName)}</strong></div><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;"><div><div style="font-size:10px;letter-spacing:2px;color:var(--muted);margin-bottom:5px;">THEY OFFER</div><span class="trade-player-tag" style="border-color:#ff9f50;color:#ff9f50;">${flag(t.offerPlayer)} ${escHtml(t.offerPlayer)}</span></div><div style="font-size:24px;color:#ff9f50;">&#8644;</div><div><div style="font-size:10px;letter-spacing:2px;color:var(--muted);margin-bottom:5px;">THEY WANT</div><span class="trade-player-tag" style="border-color:var(--gold);color:var(--gold);">${flag(t.wantPlayer)} ${escHtml(t.wantPlayer)}</span></div></div><button class="trade-btn btn-green" data-trade-id="${escAttr(tid)}" onclick="respondTrade(this.dataset.tradeId,'accepted')">&#10003; ACCEPT TRADE</button> <button class="trade-btn btn-red" data-trade-id="${escAttr(tid)}" onclick="respondTrade(this.dataset.tradeId,'rejected')">&#10007; DECLINE</button></div>`;
+    html+=`<div class="trade-request-card"><div class="trade-request-title">&#128233; INCOMING TRADE REQUEST</div><div style="font-size:13px;color:var(--muted);margin-bottom:10px;letter-spacing:1px;">FROM: <strong style="color:var(--text)">${fromName}</strong></div><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;"><div><div style="font-size:10px;letter-spacing:2px;color:var(--muted);margin-bottom:5px;">THEY OFFER</div><span class="trade-player-tag" style="border-color:#ff9f50;color:#ff9f50;">${flag(t.offerPlayer)} ${t.offerPlayer}</span></div><div style="font-size:24px;color:#ff9f50;">&#8644;</div><div><div style="font-size:10px;letter-spacing:2px;color:var(--muted);margin-bottom:5px;">THEY WANT</div><span class="trade-player-tag" style="border-color:var(--gold);color:var(--gold);">${flag(t.wantPlayer)} ${t.wantPlayer}</span></div></div><button class="trade-btn btn-green" onclick="respondTrade('${tid}','accepted')">&#10003; ACCEPT TRADE</button> <button class="trade-btn btn-red" onclick="respondTrade('${tid}','rejected')">&#10007; DECLINE</button></div>`;
   });
 
   // Outgoing pending
   if(outgoing){
     const [tid,t]=outgoing, toName=teamsData[t.to]?.name||t.to;
-    html+=`<div style="background:rgba(255,159,80,.07);border:1px solid rgba(255,159,80,.3);border-radius:12px;padding:18px;margin-bottom:14px;"><div style="font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:2px;color:#ff9f50;margin-bottom:10px;">&#9203; AWAITING RESPONSE</div><div style="font-size:13px;color:var(--muted);margin-bottom:8px;">Waiting for <strong style="color:var(--text)">${escHtml(toName)}</strong>...</div><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;"><div><div style="font-size:10px;letter-spacing:2px;color:var(--muted);margin-bottom:4px;">YOU OFFER</div><span class="trade-player-tag">${flag(t.offerPlayer)} ${escHtml(t.offerPlayer)}</span></div><div style="font-size:22px;color:#ff9f50">&#8644;</div><div><div style="font-size:10px;letter-spacing:2px;color:var(--muted);margin-bottom:4px;">YOU WANT</div><span class="trade-player-tag">${flag(t.wantPlayer)} ${escHtml(t.wantPlayer)}</span></div></div><button class="trade-btn btn-red" data-trade-id="${escAttr(tid)}" onclick="cancelTrade(this.dataset.tradeId)">&#128465; CANCEL PROPOSAL</button></div>`;
+    html+=`<div style="background:rgba(255,159,80,.07);border:1px solid rgba(255,159,80,.3);border-radius:12px;padding:18px;margin-bottom:14px;"><div style="font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:2px;color:#ff9f50;margin-bottom:10px;">&#9203; AWAITING RESPONSE</div><div style="font-size:13px;color:var(--muted);margin-bottom:8px;">Waiting for <strong style="color:var(--text)">${toName}</strong>...</div><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;"><div><div style="font-size:10px;letter-spacing:2px;color:var(--muted);margin-bottom:4px;">YOU OFFER</div><span class="trade-player-tag">${flag(t.offerPlayer)} ${t.offerPlayer}</span></div><div style="font-size:22px;color:#ff9f50">&#8644;</div><div><div style="font-size:10px;letter-spacing:2px;color:var(--muted);margin-bottom:4px;">YOU WANT</div><span class="trade-player-tag">${flag(t.wantPlayer)} ${t.wantPlayer}</span></div></div><button class="trade-btn btn-red" onclick="cancelTrade('${tid}')">&#128465; CANCEL PROPOSAL</button></div>`;
   }
 
   // New proposal form
@@ -3317,8 +3266,8 @@ function renderTradePanel(){
     if(!myPlayers.length){ html+=`<div style="color:var(--muted);font-size:13px;">You have no players to trade yet.</div>`; }
     else {
       html+=`<div style="font-size:10px;letter-spacing:2px;color:var(--muted);margin-bottom:5px;">SELECT TEAM TO TRADE WITH</div><select class="trade-select" id="trade-target-team" onchange="renderTradePlayerLists()"><option value="">— Choose team —</option>`;
-      otherTeams.forEach(([id,t])=>{ html+=`<option value="${escAttr(id)}">${escHtml(t.name||id.toUpperCase())}</option>`; });
-      html+=`</select><div style="display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:start;margin-top:10px;"><div><div style="font-size:10px;letter-spacing:2px;color:var(--muted);margin-bottom:7px;">YOUR PLAYER (offer)</div><div class="trade-player-list" id="my-trade-players">${myPlayers.map(p=>`<div class="trade-player-opt" data-player="${escAttr(p)}" onclick="selectTradePlayer('mine',this.dataset.player,this)"><span>${flag(p)}</span><span class="pname">${escHtml(p)}</span>${isForeign(p)?'<span class="foreign-badge">INT</span>':''}</div>`).join('')}</div></div><div class="trade-arrow">&#8644;</div><div><div style="font-size:10px;letter-spacing:2px;color:var(--muted);margin-bottom:7px;">THEIR PLAYER (want)</div><div class="trade-player-list" id="their-trade-players"><div style="color:var(--muted);font-size:12px;padding:8px;">Select a team first</div></div></div></div><div style="margin-top:14px;background:var(--surface);border-radius:8px;padding:12px;min-height:44px;" id="trade-summary"><div style="font-size:11px;color:var(--muted);letter-spacing:1px;">No players selected yet</div></div><button class="trade-btn btn-orange" onclick="sendTradeProposal()" style="margin-top:10px;">&#128228; SEND TRADE PROPOSAL</button>`;
+      otherTeams.forEach(([id,t])=>{ html+=`<option value="${id}">${t.name||id.toUpperCase()}</option>`; });
+      html+=`</select><div style="display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:start;margin-top:10px;"><div><div style="font-size:10px;letter-spacing:2px;color:var(--muted);margin-bottom:7px;">YOUR PLAYER (offer)</div><div class="trade-player-list" id="my-trade-players">${myPlayers.map(p=>`<div class="trade-player-opt" onclick="selectTradePlayer('mine','${p.replace(/'/g,"&apos;")}',this)"><span>${flag(p)}</span><span class="pname">${p}</span>${isForeign(p)?'<span class="foreign-badge">INT</span>':''}</div>`).join('')}</div></div><div class="trade-arrow">&#8644;</div><div><div style="font-size:10px;letter-spacing:2px;color:var(--muted);margin-bottom:7px;">THEIR PLAYER (want)</div><div class="trade-player-list" id="their-trade-players"><div style="color:var(--muted);font-size:12px;padding:8px;">Select a team first</div></div></div></div><div style="margin-top:14px;background:var(--surface);border-radius:8px;padding:12px;min-height:44px;" id="trade-summary"><div style="font-size:11px;color:var(--muted);letter-spacing:1px;">No players selected yet</div></div><button class="trade-btn btn-orange" onclick="sendTradeProposal()" style="margin-top:10px;">&#128228; SEND TRADE PROPOSAL</button>`;
     }
     html+=`</div>`;
   }
@@ -3329,6 +3278,7 @@ function renderTradePanel(){
 }
 
 function selectTradePlayer(side,player,el){
+  player=player.replace(/&apos;/g,"'");
   const listId=side==='mine'?'my-trade-players':'their-trade-players';
   document.querySelectorAll('#'+listId+' .trade-player-opt').forEach(e=>e.classList.remove('selected'));
   el.classList.add('selected');
@@ -3339,7 +3289,7 @@ function selectTradePlayer(side,player,el){
 function updateTradeSummary(){
   const el=document.getElementById('trade-summary'); if(!el) return;
   if(!tradeSelectedMine&&!tradeSelectedTheirs){ el.innerHTML='<div style="font-size:11px;color:var(--muted);letter-spacing:1px;">No players selected yet</div>'; return; }
-  el.innerHTML=`<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;"><div><span style="font-size:10px;letter-spacing:2px;color:var(--muted);">YOU GIVE</span><br><span style="font-weight:700;color:#ff9f50">${tradeSelectedMine?flag(tradeSelectedMine)+' '+escHtml(tradeSelectedMine):'— not selected —'}</span></div><div style="font-size:20px;color:#ff9f50">&#8644;</div><div><span style="font-size:10px;letter-spacing:2px;color:var(--muted);">YOU GET</span><br><span style="font-weight:700;color:#ff9f50">${tradeSelectedTheirs?flag(tradeSelectedTheirs)+' '+escHtml(tradeSelectedTheirs):'— not selected —'}</span></div></div>`;
+  el.innerHTML=`<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;"><div><span style="font-size:10px;letter-spacing:2px;color:var(--muted);">YOU GIVE</span><br><span style="font-weight:700;color:#ff9f50">${tradeSelectedMine?flag(tradeSelectedMine)+' '+tradeSelectedMine:'— not selected —'}</span></div><div style="font-size:20px;color:#ff9f50">&#8644;</div><div><span style="font-size:10px;letter-spacing:2px;color:var(--muted);">YOU GET</span><br><span style="font-weight:700;color:#ff9f50">${tradeSelectedTheirs?flag(tradeSelectedTheirs)+' '+tradeSelectedTheirs:'— not selected —'}</span></div></div>`;
 }
 
 function renderTradePlayerLists(){
@@ -3348,7 +3298,7 @@ function renderTradePlayerLists(){
   if(!targetId){ listEl.innerHTML='<div style="color:var(--muted);font-size:12px;padding:8px;">Select a team first</div>'; return; }
   const theirPlayers=teamsData[targetId]?.players||[];
   if(!theirPlayers.length){ listEl.innerHTML='<div style="color:var(--muted);font-size:12px;padding:8px;">This team has no players</div>'; return; }
-  listEl.innerHTML=theirPlayers.map(p=>`<div class="trade-player-opt" data-player="${escAttr(p)}" onclick="selectTradePlayer('theirs',this.dataset.player,this)"><span>${flag(p)}</span><span class="pname">${escHtml(p)}</span>${isForeign(p)?'<span class="foreign-badge">INT</span>':''}</div>`).join('');
+  listEl.innerHTML=theirPlayers.map(p=>`<div class="trade-player-opt" onclick="selectTradePlayer('theirs','${p.replace(/'/g,"&apos;")}',this)"><span>${flag(p)}</span><span class="pname">${p}</span>${isForeign(p)?'<span class="foreign-badge">INT</span>':''}</div>`).join('');
   tradeSelectedTheirs=null; updateTradeSummary();
 }
 
@@ -3364,48 +3314,15 @@ async function sendTradeProposal(){
   const givingForeign=isForeign(tradeSelectedMine)?1:0, gettingForeign=isForeign(tradeSelectedTheirs)?1:0;
   if(myForeign-givingForeign+gettingForeign>MAX_FOREIGN){toast('Trade would exceed your foreign limit!','red');return;}
   if(theirForeign-gettingForeign+givingForeign>MAX_FOREIGN){toast('Trade would exceed their foreign limit!','red');return;}
-  if(!DEMO()){
-    try{
-      await callAuctionApi('/api/trades',{
-        action:'propose',to:targetId,offerPlayer:tradeSelectedMine,wantPlayer:tradeSelectedTheirs
-      });
-    }catch(e){
-      toast(e.message||'Trade proposal failed. Try again.','red');
-      return;
-    }
-    toast('Trade proposal sent!','green');
-    return;
-  }
   const trade={from:currentUser,to:targetId,offerPlayer:tradeSelectedMine,wantPlayer:tradeSelectedTheirs,status:'pending',timestamp:Date.now()};
   const tradeId='trade_'+Date.now();
-  tradesData[tradeId]=trade; renderTradePanel(); updateAdminTradePanel();
+  if(DEMO()){ tradesData[tradeId]=trade; renderTradePanel(); updateAdminTradePanel(); }
+  else await db.ref('/trades/'+tradeId).set(trade);
   toast('Trade proposal sent!','green');
 }
 
 async function respondTrade(tradeId,response){
   const t=tradesData[tradeId]; if(!t||t.status!=='pending') return;
-  if(!DEMO()){
-    try{
-      await callAuctionApi('/api/trades',{
-        action:response==='accepted'?'accept':'reject',tradeId
-      });
-    }catch(e){
-      toast(e.message||'Trade response failed. Try again.','red');
-      return;
-    }
-    if(response==='accepted'){
-      document.querySelector('.sold-overlay-label').textContent='TRADED!';
-      document.getElementById('so-player').textContent=t.offerPlayer+' ↔ '+t.wantPlayer;
-      document.getElementById('so-team').textContent='TRADE COMPLETE';
-      document.getElementById('so-price').textContent='';
-      document.getElementById('sold-overlay').classList.add('show');
-      setTimeout(()=>{ document.getElementById('sold-overlay').classList.remove('show'); document.querySelector('.sold-overlay-label').textContent='SOLD!'; },3000);
-      toast('Trade completed!','green');
-    }else{
-      toast('Trade declined.','red');
-    }
-    return;
-  }
   if(response==='accepted'){
     if(!teamsData[t.from]||!teamsData[t.to]){ toast('One of the teams no longer exists','red'); return; }
     const fromTeam={...teamsData[t.from]}, toTeam={...teamsData[t.to]};
@@ -3429,10 +3346,28 @@ async function respondTrade(tradeId,response){
       {player:t.wantPlayer,  team:t.from, price:tPrice||'0.00', sold:true, traded:true}
     ];
 
-    teamsData[t.from]=fromTeam; teamsData[t.to]=toTeam;
-    tradesData[tradeId]={...t,status:'accepted'};
-    auctionState={...auctionState, soldLog:newLog};
-    renderTradePanel(); renderTeamsOverview(); renderMyTeam(); updateAdminTradePanel();
+    if(DEMO()){
+      teamsData[t.from]=fromTeam; teamsData[t.to]=toTeam;
+      tradesData[tradeId]={...t,status:'accepted'};
+      auctionState={...auctionState, soldLog:newLog};
+      renderTradePanel(); renderTeamsOverview(); renderMyTeam(); updateAdminTradePanel();
+    } else {
+      // Single atomic update — all or nothing
+      const tradeUpdates = {};
+      tradeUpdates[`/teams/${t.from}/players`] = fromTeam.players;
+      tradeUpdates[`/teams/${t.from}/playerPrices`] = fromTeam.playerPrices;
+      tradeUpdates[`/teams/${t.to}/players`] = toTeam.players;
+      tradeUpdates[`/teams/${t.to}/playerPrices`] = toTeam.playerPrices;
+      tradeUpdates[`/trades/${tradeId}/status`] = 'accepted';
+      tradeUpdates['/auction/soldLog'] = newLog;
+      try{
+        await db.ref('/').update(tradeUpdates);
+      } catch(e){
+        toast('⚠️ Trade failed — network error. Try again.','red');
+        console.error('Trade update failed:', e);
+        return;
+      }
+    }
     // Flash overlay
     document.querySelector('.sold-overlay-label').textContent='TRADED!';
     document.getElementById('so-player').innerHTML=flag(t.offerPlayer)+' '+t.offerPlayer+' &#8644; '+flag(t.wantPlayer)+' '+t.wantPlayer;
@@ -3443,24 +3378,15 @@ async function respondTrade(tradeId,response){
     addConsoleLog('trade',`Trade completed: ${teamsData[t.from]?.name||t.from} gave ${t.offerPlayer} for ${t.wantPlayer} from ${teamsData[t.to]?.name||t.to}`,'Mutual agreement trade');
     toast('Trade completed!','green');
   } else {
-    tradesData[tradeId]={...t,status:'rejected'};
-    renderTradePanel(); updateAdminTradePanel();
+    if(DEMO()){ tradesData[tradeId]={...t,status:'rejected'}; renderTradePanel(); updateAdminTradePanel(); }
+    else await db.ref('/trades/'+tradeId+'/status').set('rejected');
     toast('Trade declined.','red');
   }
 }
 
 async function cancelTrade(tradeId){
-  if(!DEMO()){
-    try{
-      await callAuctionApi('/api/trades',{action:'cancel',tradeId});
-    }catch(e){
-      toast(e.message||'Trade cancellation failed. Try again.','red');
-      return;
-    }
-  }else if(tradesData[tradeId]){
-    tradesData[tradeId].status='cancelled';
-    renderTradePanel(); updateAdminTradePanel();
-  }
+  if(DEMO()){ if(tradesData[tradeId]) tradesData[tradeId].status='cancelled'; renderTradePanel(); updateAdminTradePanel(); }
+  else await db.ref('/trades/'+tradeId+'/status').set('cancelled');
   toast('Trade proposal cancelled.','red');
 }
 </script>
