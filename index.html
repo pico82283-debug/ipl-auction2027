@@ -447,6 +447,7 @@ h1{font-family:'Bebas Neue',sans-serif;font-size:clamp(32px,6vw,64px);letter-spa
     <button class="tab trade-tab" data-tab="trade" onclick="showTab('trade')" id="trade-tab-btn">🔄 TRADES</button>
     <button class="tab" style="color:#ff9f50;" data-tab="trade-history" onclick="showTab('trade-history')" id="trade-history-tab-btn">📜 TRADE HISTORY</button>
     <button class="tab" style="color:#32dc96;" data-tab="sold-players" onclick="showTab('sold-players')" id="sold-players-tab-btn">✅ SOLD <span class="count" id="c-sold-players" style="background:#32dc96;">0</span></button>
+    <button class="tab" style="color:#9aa0a6;" data-tab="unsold-final" onclick="showTab('unsold-final')" id="unsold-final-tab-btn">⛔ UNSOLD FINAL <span class="count" id="c-unsold-final" style="background:#6b7280;">0</span></button>
     <button class="tab" style="color:#ff6b6b;" data-tab="unsold" onclick="showTab('unsold')" id="unsold-tab-btn">🔴 UNSOLD <span class="count" id="c-unsold" style="background:#ff6b6b;">0</span></button>
     <button class="tab" style="color:#ff9f50;" data-tab="injured" onclick="showTab('injured')" id="injured-tab-btn">🚑 INJURED <span class="count" id="c-injured" style="background:#ff9f50;">0</span></button>
     <button class="tab" style="color:#ffd860;" data-tab="sold-log" onclick="showTab('sold-log')" id="sold-log-tab-btn">🏅 SOLD LOG</button>
@@ -486,9 +487,9 @@ h1{font-family:'Bebas Neue',sans-serif;font-size:clamp(32px,6vw,64px);letter-spa
           <button class="live-toggle-btn go-live" id="admin-live-btn" onclick="adminToggleLive()">🟢 GO LIVE</button>
         </div>
         <div class="admin-box">
-            <div class="admin-box-title">Announce Player</div>
+            <div class="admin-box-title">Announce Player — random pick</div>
             <select class="admin-select" id="admin-cat-select" onchange="populateAdminPlayers()">
-              <option value="">— Select Category —</option>
+              <option value="">— 1. Select Category —</option>
               <option value="pace">🔥 Pace Bowlers</option>
               <option value="spin">🌀 Spinners</option>
               <option value="bat">🏏 Batters</option>
@@ -496,16 +497,25 @@ h1{font-family:'Bebas Neue',sans-serif;font-size:clamp(32px,6vw,64px);letter-spa
               <option value="ar">⚡ All-Rounders</option>
               <option value="unsold_pool" id="unsold-pool-option" style="color:#ff6b6b;">🔴 Unsold Players</option>
             </select>
-            <select class="admin-select" id="admin-player-select"></select>
-            <input class="admin-input" id="admin-base-price" type="number" step="0.05" placeholder="Base price (e.g. 0.6)"/>
-            <div class="admin-box-title" style="margin-top:6px;">Player photo (optional — shown to everyone)</div>
-            <div class="admin-photo-row">
-              <div class="pl-photo" id="admin-photo-preview"></div>
-              <label class="photo-file-btn">📷 UPLOAD PHOTO<input type="file" id="admin-photo-file" accept="image/*" style="display:none;" onchange="onAdminPhotoFile(this)"/></label>
-              <button class="admin-btn btn-gray" style="margin:0;padding:7px 12px;font-size:12px;" onclick="adminRemovePhoto()">✕ REMOVE SAVED</button>
-            </div>
-            <input class="admin-input" id="admin-photo-url" type="text" placeholder="…or paste an image link (https://…)" oninput="onAdminPhotoUrl()"/>
-            <button class="admin-btn btn-gold" onclick="adminAnnounce()">🎤 ANNOUNCE PLAYER</button>
+            <select class="admin-select" id="admin-set-select" onchange="updateAnnounceInfo()" disabled>
+              <option value="">— 2. Select Sub-category —</option>
+            </select>
+            <div id="announce-pool-info" style="font-size:12px;color:var(--muted);letter-spacing:1px;margin:0 0 8px;min-height:16px;">Choose a category and sub-category, then press the button — a player is picked at random.</div>
+            <input class="admin-input" id="admin-base-price" type="number" step="0.05" placeholder="Base price override (optional — leave empty for the player's own base price)"/>
+            <button class="admin-btn btn-gold" id="announce-btn" onclick="adminAnnounce()">🎲 ANNOUNCE PLAYER</button>
+            <details style="margin-top:12px;">
+              <summary style="cursor:pointer;font-size:11px;letter-spacing:2px;color:var(--muted);">📷 PLAYER PHOTOS (optional — shown to everyone in the reveal)</summary>
+              <div style="margin-top:10px;">
+                <select class="admin-select" id="admin-player-select" onchange="onPhotoPlayerChange()"><option value="">— Select player —</option></select>
+                <div class="admin-photo-row">
+                  <div class="pl-photo" id="admin-photo-preview"></div>
+                  <label class="photo-file-btn">📷 UPLOAD PHOTO<input type="file" id="admin-photo-file" accept="image/*" style="display:none;" onchange="onAdminPhotoFile(this)"/></label>
+                  <button class="admin-btn btn-green" style="margin:0;padding:7px 12px;font-size:12px;" onclick="adminSavePhoto()">💾 SAVE PHOTO</button>
+                  <button class="admin-btn btn-gray" style="margin:0;padding:7px 12px;font-size:12px;" onclick="adminRemovePhoto()">✕ REMOVE SAVED</button>
+                </div>
+                <input class="admin-input" id="admin-photo-url" type="text" placeholder="…or paste an image link (https://…)" oninput="onAdminPhotoUrl()"/>
+              </div>
+            </details>
           </div>
           <div class="admin-box">
             <div class="admin-box-title">Auction Controls</div>
@@ -645,6 +655,7 @@ h1{font-family:'Bebas Neue',sans-serif;font-size:clamp(32px,6vw,64px);letter-spa
     <!-- UNSOLD PANEL -->
     <div id="panel-injured" class="category-panel"></div>
     <div id="panel-unsold" class="category-panel"></div>
+    <div id="panel-unsold-final" class="category-panel"></div>
     <!-- SOLD PLAYERS PANEL -->
     <div id="panel-sold-players" class="category-panel"></div>
     <div id="panel-sold-log" class="category-panel"><div id="sold-history" style="padding:4px 0;"><div class="section-title">🏅 SOLD PLAYERS LOG</div><div id="sold-list"><div style="color:var(--muted);font-size:13px;letter-spacing:1px;">No players sold yet</div></div></div></div>
@@ -910,9 +921,11 @@ function refreshAll(){
   updateLiveBanner();
   updateAdminLiveToggle();
   renderUnsoldPanel();
+  renderUnsoldFinalPanel();
   renderSoldPlayersPanel();
   Object.keys(PLAYER_DATA).forEach(renderCategoryPanel);
   updateUnsoldPoolOption();
+  if(isAdmin) populateAdminPlayers();   // keeps the "(N left)" counts in the announce dropdowns current
   if(isAdmin) renderAllSquadsPanel();
   renderInjuredPanel();
   updateSubtitle();
@@ -959,6 +972,7 @@ function setupFirebaseListeners(){
   const imgOff=imgRef.on('value',snap=>{
     playerImages=snap.val()||{};
     renderCurrentPlayer();
+    populateAdminPhotoPlayers();
     updateAdminPhotoPreview();
     // refresh the open reveal if its photo just arrived
     const ov=document.getElementById('announce-overlay');
@@ -1447,58 +1461,81 @@ function renderMyTeam(){
 }
 
 // ═══════════════════════ ADMIN ACTIONS ═══════════════════════
-function populateAdminPlayers(){
-  const cat=document.getElementById('admin-cat-select').value;
-  const sel=document.getElementById('admin-player-select');
-  sel.innerHTML='<option value="">— Select Player —</option>';
-  if(!cat) return;
-
+// ── Random announce: category → sub-category → random player ──
+function nameSetOfSquads(){ const s=new Set(); Object.values(teamsData||{}).forEach(t=>(t.players||[]).forEach(p=>s.add(p))); return s; }
+// How many times each player has gone unsold. 2+ (and still unsold) = UNSOLD FINAL: never announced again.
+function unsoldCountMap(){ const m={}; (auctionState.soldLog||[]).forEach(e=>{ if(!e.sold) m[e.player]=(m[e.player]||0)+1; }); return m; }
+function isUnsoldFinal(p){ const l=latestSoldMap(); return l[p]===false && (unsoldCountMap()[p]||0)>=2; }
+function latestSoldMap(){ const m={}; (auctionState.soldLog||[]).forEach(e=>{ m[e.player]=!!e.sold; }); return m; }
+// Players that can still be drawn for the chosen category / sub-category
+function getAnnouncePool(cat,setId){
+  const latest=latestSoldMap();
+  const injured=new Set((injuredPlayers||[]).map(p=>p.name));
+  const inSquad=nameSetOfSquads();
+  const uc=unsoldCountMap();
+  const live=(auctionState.status==='live'||auctionState.status==='paused')?auctionState.currentPlayer:null;
+  const ok=p=>!injured.has(p)&&!inSquad.has(p)&&p!==live;
+  const out=new Set();
   if(cat==='unsold_pool'){
-    // Show unsold players grouped by category
-    const unsoldLog=(auctionState.soldLog||[]).filter(s=>!s.sold);
-    if(!unsoldLog.length){
-      const o=document.createElement('option');
-      o.value=''; o.textContent='No unsold players yet'; o.disabled=true;
-      sel.appendChild(o);
-      return;
-    }
-    // Group by category
-    const groups={pace:[],spin:[],bat:[],wk:[],ar:[],unknown:[]};
-    const groupLabels={pace:'🔥 Pace Bowlers',spin:'🌀 Spinners',bat:'🏏 Batters',wk:'🧤 Wicketkeepers',ar:'⚡ All-Rounders',unknown:'❓ Other'};
-    unsoldLog.forEach(entry=>{
-      const key=getPlayerCategoryKey(entry.player)||'unknown';
-      groups[key].push(entry.player);
-    });
-    Object.entries(groups).forEach(([key,players])=>{
-      if(!players.length) return;
-      const og=document.createElement('optgroup');
-      og.label=groupLabels[key];
-      players.forEach(p=>{
-        const o=document.createElement('option');
-        o.value=p;
-        o.textContent=p+(isForeign(p)?' ✈':'');
-        og.appendChild(o);
-      });
-      sel.appendChild(og);
-    });
-  } else {
-    const processedNames=(auctionState.soldLog||[]).map(s=>s.player);
-    const injuredNames=(injuredPlayers||[]).map(p=>p.name);
-    const allExcluded=[...processedNames,...injuredNames];
+    Object.keys(latest).forEach(p=>{ if(latest[p]===false && (uc[p]||0)<2 && ok(p) && (setId==='all'||getPlayerCategoryKey(p)===setId||(setId==='unknown'&&!getPlayerCategoryKey(p)))) out.add(p); });
+  } else if(PLAYER_DATA[cat]){
     PLAYER_DATA[cat].sets.forEach(set=>{
-      const og=document.createElement('optgroup'); og.label=set.name;
-      set.players.forEach(p=>{
-        if(!allExcluded.includes(p)){const o=document.createElement('option');o.value=p;o.textContent=p+(isForeign(p)?' ✈':'');og.appendChild(o);}
-      });
-      if(og.children.length) sel.appendChild(og);
+      if(setId!=='all'&&set.id!==setId) return;
+      set.players.forEach(p=>{ if(latest[p]===undefined && ok(p)) out.add(p); });   // never announced before
     });
   }
-  sel.onchange=()=>{ const p=sel.value; if(p) document.getElementById('admin-base-price').value=getBasePriceNum(p); pendingPhotoData=null; const u=document.getElementById('admin-photo-url'); if(u) u.value=''; updateAdminPhotoPreview(); };
+  return [...out];
 }
+function populateAdminPlayers(){
+  const catSel=document.getElementById('admin-cat-select'), setSel=document.getElementById('admin-set-select');
+  if(!catSel||!setSel) return;
+  const cat=catSel.value, prev=setSel.value;
+  setSel.innerHTML='';
+  if(!cat){
+    setSel.innerHTML='<option value="">— 2. Select Sub-category —</option>'; setSel.disabled=true; updateAnnounceInfo(); populateAdminPhotoPlayers(); return;
+  }
+  setSel.disabled=false;
+  const opt=(v,t)=>{ const o=document.createElement('option'); o.value=v; o.textContent=t; setSel.appendChild(o); };
+  const allCount=getAnnouncePool(cat,'all').length;
+  opt('all',`🎲 Any sub-category (${allCount} left)`);
+  if(cat==='unsold_pool'){
+    const labels={pace:'🔥 Pace Bowlers',spin:'🌀 Spinners',bat:'🏏 Batters',wk:'🧤 Wicketkeepers',ar:'⚡ All-Rounders',unknown:'❓ Other'};
+    Object.keys(labels).forEach(k=>{ const n=getAnnouncePool(cat,k).length; if(n) opt(k,`${labels[k]} (${n} left)`); });
+  } else {
+    PLAYER_DATA[cat].sets.forEach(set=>{ opt(set.id,`${set.name} (${getAnnouncePool(cat,set.id).length} left)`); });
+  }
+  setSel.value=[...setSel.options].some(o=>o.value===prev)?prev:'all';
+  updateAnnounceInfo();
+  populateAdminPhotoPlayers();
+}
+function updateAnnounceInfo(){
+  const el=document.getElementById('announce-pool-info'); if(!el) return;
+  const cat=document.getElementById('admin-cat-select').value, setId=document.getElementById('admin-set-select').value;
+  if(!cat||!setId){ el.textContent='Choose a category and sub-category, then press the button — a player is picked at random.'; el.style.color='var(--muted)'; return; }
+  const n=getAnnouncePool(cat,setId).length;
+  el.textContent=n?`🎲 ${n} player${n!==1?'s':''} left in this selection — one will be picked at random.`:'⚠️ No players left in this selection.';
+  el.style.color=n?'var(--green)':'var(--red)';
+}
+// Player list for the photo manager (all players, once each; 📷 marks players that already have a photo)
+function populateAdminPhotoPlayers(){
+  const sel=document.getElementById('admin-player-select'); if(!sel) return;
+  const keep=sel.value; sel.innerHTML='<option value="">— Select player —</option>';
+  const seen=new Set();
+  Object.entries(PLAYER_DATA).forEach(([k,d])=>{
+    const og=document.createElement('optgroup'); og.label=d.label;
+    d.sets.forEach(set=>set.players.forEach(p=>{
+      if(seen.has(p)) return; seen.add(p);
+      const o=document.createElement('option'); o.value=p; o.textContent=(playerImages[fbKey(p)]?'📷 ':'')+p; og.appendChild(o);
+    }));
+    sel.appendChild(og);
+  });
+  if(keep) sel.value=keep;
+}
+function onPhotoPlayerChange(){ pendingPhotoData=null; const u=document.getElementById('admin-photo-url'); if(u) u.value=''; updateAdminPhotoPreview(); }
 
 // ── Keep unsold pool option updated dynamically ──
 function updateUnsoldPoolOption(){
-  const unsoldCount=(auctionState.soldLog||[]).filter(s=>!s.sold).length;
+  const unsoldCount=getAnnouncePool('unsold_pool','all').length;
   const opt=document.getElementById('unsold-pool-option');
   if(!opt) return;
   opt.textContent=`🔴 Unsold Players${unsoldCount>0?' ('+unsoldCount+')':''}`;
@@ -1506,18 +1543,32 @@ function updateUnsoldPoolOption(){
   opt.style.color=unsoldCount>0?'#ff6b6b':'var(--muted)';
 }
 
+function randomIndex(n){
+  if(window.crypto&&crypto.getRandomValues){ const a=new Uint32Array(1); crypto.getRandomValues(a); return a[0]%n; }
+  return Math.floor(Math.random()*n);
+}
 async function adminAnnounce(){
   if(seasonEnded||auctionState.seasonEnded){toast('🏁 Season has ended — read-only mode','red');return;}
   if(!auctionLive){toast('Set auction to LIVE first before announcing a player!','red');return;}
-  const player=document.getElementById('admin-player-select').value;
-  const base=parseFloat(document.getElementById('admin-base-price').value);
-  if(!player){toast('Select a player first','red');return;}
-  if(isNaN(base)||base<=0){toast('Enter valid base price','red');return;}
-  const timerEnd=Date.now()+TIMER_SECS*1000;
-  await saveAnnouncePhoto(player);   // photo is stored first so viewers already have it when the reveal fires
-  await writeAuction({currentPlayer:player,basePrice:base,bids:{},status:'live',timerEnd,announcedAt:Date.now()});
-  addConsoleLog('announce',`🎤 ${flag(player)} ${player} announced for auction`,`Base price: ₹${base.toFixed(2)} · ${getPlayerMeta(player)}${isForeign(player)?' · ✈ Foreign':' · 🇮🇳 Domestic'} · Timer: ${TIMER_SECS}s`);
-  toast(`${player} announced!`,'green');
+  const cat=document.getElementById('admin-cat-select').value;
+  const setId=document.getElementById('admin-set-select').value;
+  if(!cat){toast('Select a category first','red');return;}
+  if(!setId){toast('Select a sub-category','red');return;}
+  const pool=getAnnouncePool(cat,setId);
+  if(!pool.length){toast('No players left in this selection — pick another sub-category','red');updateAnnounceInfo();return;}
+  const player=pool[randomIndex(pool.length)];
+  if(isUnsoldFinal(player)){toast('⛔ That player is UNSOLD FINAL and cannot be announced','red');return;}
+  const override=parseFloat(document.getElementById('admin-base-price').value);
+  const base=(!isNaN(override)&&override>0)?override:getBasePriceNum(player);
+  if(isNaN(base)||base<=0){toast('Invalid base price','red');return;}
+  const btn=document.getElementById('announce-btn'); if(btn) btn.disabled=true;
+  try{
+    const timerEnd=Date.now()+TIMER_SECS*1000;
+    await writeAuction({currentPlayer:player,basePrice:base,bids:{},status:'live',timerEnd,announcedAt:Date.now()});
+    addConsoleLog('announce',`🎲 ${flag(player)} ${player} randomly announced for auction`,`Base price: ₹${base.toFixed(2)} · ${getPlayerMeta(player)}${isForeign(player)?' · ✈ Foreign':' · 🇮🇳 Domestic'} · Pool: ${pool.length} player${pool.length!==1?'s':''} · Timer: ${TIMER_SECS}s`);
+    toast(`🎲 ${player} announced!`,'green');
+    document.getElementById('admin-base-price').value='';
+  } finally { if(btn) btn.disabled=false; }
 }
 
 async function adminSell(){
@@ -1825,6 +1876,7 @@ function showTab(key){
   if(key==='trade') renderTradePanel();
   if(key==='console') renderConsoleLogs();
   if(key==='unsold') renderUnsoldPanel();
+  if(key==='unsold-final') renderUnsoldFinalPanel();
   if(key==='sold-players') renderSoldPlayersPanel();
   if(key==='injured') renderInjuredPanel();
   if(key==='trade-history') renderTradeHistory();
@@ -2048,7 +2100,7 @@ function playerPhotoHtml(name){
   if(!src) return avatarHtml(name);
   return `<img src="${escAttr(src)}" alt="" data-name="${escAttr(name)}" referrerpolicy="no-referrer" onerror="photoFallback(this)"/>`;
 }
-function photoFallback(img){ img.parentNode.innerHTML=avatarHtml(img.getAttribute('data-name')); }
+function photoFallback(img){ const pn=img&&img.parentNode; if(pn) pn.innerHTML=avatarHtml(img.getAttribute('data-name')); }
 
 // Called on every refresh: fires the reveal once per announcement, for everybody
 function checkAnnounce(){
@@ -2108,7 +2160,7 @@ function onAdminPhotoFile(input){
       pendingPhotoData=c.toDataURL('image/jpeg',0.82);
       const u=document.getElementById('admin-photo-url'); if(u) u.value='';
       updateAdminPhotoPreview();
-      toast('Photo ready — it is saved when you announce','green');
+      toast('Photo ready — press SAVE PHOTO','green');
     };
     im.onerror=()=>toast('Could not read that image','red');
     im.src=rd.result;
@@ -2128,6 +2180,15 @@ async function saveAnnouncePhoto(player){
   }
   pendingPhotoData=null;
   const u=document.getElementById('admin-photo-url'); if(u) u.value='';
+}
+async function adminSavePhoto(){
+  const p=document.getElementById('admin-player-select')?.value;
+  if(!p){ toast('Select a player first','red'); return; }
+  const url=(document.getElementById('admin-photo-url')?.value||'').trim();
+  if(!pendingPhotoData&&!url){ toast('Upload a photo or paste an image link first','red'); return; }
+  await saveAnnouncePhoto(p);
+  populateAdminPhotoPlayers(); updateAdminPhotoPreview();
+  if(playerImages[fbKey(p)]) toast('📷 Photo saved for '+p,'green');
 }
 async function adminRemovePhoto(){
   const p=document.getElementById('admin-player-select')?.value;
@@ -2157,7 +2218,8 @@ function renderUnsoldPanel(){
   // Build latest status per player
   const latestStatus={};
   (auctionState.soldLog||[]).forEach(e=>{ latestStatus[e.player]=e.sold; });
-  const unsoldLog = (auctionState.soldLog||[]).filter(s=>!s.sold && latestStatus[s.player]===false)
+  const ucm=unsoldCountMap();
+  const unsoldLog = (auctionState.soldLog||[]).filter(s=>!s.sold && latestStatus[s.player]===false && (ucm[s.player]||0)<2)
     .filter((e,i,arr)=>arr.findIndex(x=>x.player===e.player)===i); // deduplicate
   const countEl = document.getElementById('c-unsold');
   if(countEl) countEl.textContent = unsoldLog.length;
@@ -2166,7 +2228,7 @@ function renderUnsoldPanel(){
     el.innerHTML=`<div style="text-align:center;padding:60px 20px;color:var(--muted);">
       <div style="font-size:48px;margin-bottom:12px;">🔴</div>
       <div style="font-family:'Bebas Neue',sans-serif;font-size:28px;letter-spacing:3px;">NO UNSOLD PLAYERS YET</div>
-      <div style="font-size:13px;margin-top:8px;">Players marked unsold during auction will appear here.</div>
+      <div style="font-size:13px;margin-top:8px;">Players marked unsold during auction will appear here. Unsold twice → UNSOLD FINAL.</div>
     </div>`;
     return;
   }
@@ -2222,6 +2284,19 @@ function renderUnsoldPanel(){
   });
   html += '</div>';
   el.innerHTML = html;
+}
+
+// ═══════════════════════ UNSOLD FINAL PANEL ═══════════════════════
+function renderUnsoldFinalPanel(){
+  const el=document.getElementById('panel-unsold-final'); if(!el) return;
+  const latest=latestSoldMap(), uc=unsoldCountMap();
+  const list=Object.keys(latest).filter(p=>latest[p]===false && (uc[p]||0)>=2);
+  const c=document.getElementById('c-unsold-final'); if(c) c.textContent=list.length;
+  if(!list.length){
+    el.innerHTML=`<div style="text-align:center;padding:60px 20px;color:var(--muted);"><div style="font-size:48px;margin-bottom:12px;">⛔</div><div style="font-family:'Bebas Neue',sans-serif;font-size:28px;letter-spacing:3px;">NO FINAL UNSOLD PLAYERS</div><div style="font-size:13px;margin-top:8px;">Players who go unsold a second time are moved here and can never be announced again.</div></div>`;
+    return;
+  }
+  el.innerHTML=`<div class="category-header"><div class="category-icon" style="background:rgba(107,114,128,.2);font-size:22px">⛔</div><div><div class="category-title" style="color:#9aa0a6;">UNSOLD FINAL</div><div class="category-desc">${list.length} players · Unsold twice · Cannot be announced again</div></div></div><div class="player-grid" style="padding:8px 0">${list.map((p,i)=>`<div class="player-chip" style="border-color:rgba(107,114,128,.35);opacity:.85;"><span class="player-num">${String(i+1).padStart(2,'0')}</span><div style="display:flex;flex-direction:column;min-width:0;"><span class="player-name">${p}</span><span style="font-size:9px;color:var(--muted);">${getBasePrice(p)}</span></div><span class="flag">${flag(p)}</span></div>`).join('')}</div>`;
 }
 
 // ═══════════════════════ SOLD PLAYERS PANEL ═══════════════════════
