@@ -3103,7 +3103,12 @@ async function adminAddPlayer(teamId){
   const playerMeta = getPlayerMeta(player);
   const oldPurse = team.purse ?? TOTAL_PURSE;
   const newPurse = +((oldPurse) - price).toFixed(2);
+  // If the player is currently in UNSOLD / UNSOLD FINAL, mark them SOLD so they leave those lists
+  const wasUnsold = latestSoldMap()[player]===false;
+  const wasFinal = wasUnsold && isUnsoldFinal(player);
+  const newSoldLog = wasUnsold ? [...(auctionState.soldLog||[]), {player, team:teamId, price:price.toFixed(2), sold:true, manual:true}] : null;
   if(DEMO()){
+    if(newSoldLog) auctionState.soldLog = newSoldLog;
     teamsData[teamId].players = newPlayers;
     teamsData[teamId].playerPrices = newPrices;
     teamsData[teamId].purse = newPurse;
@@ -3114,6 +3119,7 @@ async function adminAddPlayer(teamId){
     updates[`/teams/${teamId}/players`] = newPlayers;
     updates[`/teams/${teamId}/playerPrices`] = newPrices;
     updates[`/teams/${teamId}/purse`] = newPurse;
+    if(newSoldLog) updates['/auction/soldLog'] = newSoldLog;
     let success = false;
     for(let attempt=1; attempt<=3; attempt++){
       try{
@@ -3132,9 +3138,9 @@ async function adminAddPlayer(teamId){
   }
   addConsoleLog('add',
     `${flag(player)} ${player} manually added to ${teamName} by Admin`,
-    `Added at ₹${price.toFixed(2)} · ${playerMeta}${isForeign(player)?' · 🌍 Foreign':' · 🇮🇳 Domestic'} · Squad now: ${newSquadSize}/${MAX_SQUAD} · Foreign: ${newForeignCount}/${MAX_FOREIGN}`
+    `Added at ₹${price.toFixed(2)}${wasFinal?' · moved out of UNSOLD FINAL':wasUnsold?' · moved out of UNSOLD':''} · Purse ₹${oldPurse.toFixed ? oldPurse.toFixed(2) : oldPurse} → ₹${newPurse.toFixed(2)} · ${playerMeta}${isForeign(player)?' · 🌍 Foreign':' · 🇮🇳 Domestic'} · Squad now: ${newSquadSize}/${MAX_SQUAD} · Foreign: ${newForeignCount}/${MAX_FOREIGN}`
   );
-  toast(player+' added to '+teamName,'green');
+  toast(player+' added to '+teamName+(wasUnsold?' (removed from '+(wasFinal?'Unsold Final':'Unsold')+')':''),'green');
   if(playerSel) playerSel.value='';
   if(priceInput) priceInput.value='';
 }
