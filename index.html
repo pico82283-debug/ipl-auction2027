@@ -227,6 +227,10 @@ h1{font-family:'Bebas Neue',sans-serif;font-size:clamp(32px,6vw,64px);letter-spa
 .squad-player-name{font-size:13px;font-weight:600;flex:1;}
 .squad-player-price{font-family:'Orbitron',monospace;font-size:10px;color:var(--gold);}
 .ipl-tag{display:inline-block;font-family:'Orbitron',monospace;font-size:9px;font-weight:700;letter-spacing:1px;padding:1px 6px;border-radius:4px;border:1px solid;margin-left:6px;vertical-align:middle;white-space:nowrap}
+.ipl-cov{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.ipl-cov-chip{display:inline-flex;align-items:center;gap:4px;font-family:'Orbitron',monospace;font-size:8px;font-weight:700;letter-spacing:.5px;padding:2px 5px;border-radius:4px;border:1px solid rgba(255,255,255,.1);color:var(--muted);opacity:.55}
+.ipl-cov-chip.on{opacity:1}
+.ipl-cov-chip b{font-size:10px;color:inherit}
 .foreign-badge{background:rgba(80,160,255,.15);color:var(--blue);border:1px solid rgba(80,160,255,.3);padding:2px 7px;border-radius:4px;font-size:9px;font-weight:700;letter-spacing:1px;}
 .india-badge{background:rgba(255,184,0,.1);color:var(--gold);border:1px solid rgba(255,184,0,.2);padding:2px 7px;border-radius:4px;font-size:9px;font-weight:700;letter-spacing:1px;}
 
@@ -1174,8 +1178,10 @@ function renderTeamsOverview(){
       <div class="team-stats-row">
         <div class="team-stat">🏏 <strong>${players.length}</strong>/${MAX_SQUAD}</div>
         <div class="team-stat">🌍 <strong style="color:${foreignCount>=MAX_FOREIGN?'var(--red)':'var(--blue)'}">${foreignCount}</strong>/${MAX_FOREIGN}</div>
+        <div class="team-stat" title="IPL teams covered">🏟 <strong style="color:${iplCovColor(iplCoverage(players).covered)}">${iplCoverage(players).covered}</strong>/10</div>
         ${players.length<MIN_SQUAD?`<div class="team-stat" style="color:var(--gold);font-size:10px;">Min ${MIN_SQUAD} req.</div>`:''}
       </div>
+      ${iplCovChips(players)}
     </div>`;
   });
   el.innerHTML=html;
@@ -1394,6 +1400,11 @@ function renderMyTeam(){
       <div class="squad-progress-label"><span>FOREIGN ${foreignCount}/${MAX_FOREIGN}</span><span style="color:${foreignCount>=MAX_FOREIGN?'var(--red)':'var(--blue)'}">MAX 8 ALLOWED</span></div>
       <div class="squad-progress-bar"><div class="squad-progress-fill" style="width:${Math.min(fPct,100)}%;background:${foreignCount>=MAX_FOREIGN?'var(--red)':'var(--blue)'}"></div></div>
     </div>
+    <div class="squad-progress" style="margin-top:8px;">
+      <div class="squad-progress-label"><span>IPL TEAMS COVERED ${iplCoverage(players).covered}/10</span><span style="color:${iplCovColor(iplCoverage(players).covered)}">${iplCoverage(players).missing.length?'NEED: '+iplCoverage(players).missing.join(', '):'✓ ALL 10 TEAMS'}</span></div>
+      <div class="squad-progress-bar"><div class="squad-progress-fill" style="width:${iplCoverage(players).covered*10}%;background:${iplCovColor(iplCoverage(players).covered)}"></div></div>
+      ${iplCovChips(players)}
+    </div>
   </div>`;
 
   // My players list
@@ -1436,9 +1447,11 @@ function renderMyTeam(){
         <div class="other-team-meta">
           <span>🏏 ${tPlayers.length}/${MAX_SQUAD}</span>
           <span>🌍 ${tForeign}/${MAX_FOREIGN}</span>
+          <span style="color:${iplCovColor(iplCoverage(tPlayers).covered)}">🏟 ${iplCoverage(tPlayers).covered}/10</span>
           <span style="color:var(--gold)">₹${(t.purse??TOTAL_PURSE).toFixed(2)}</span>
         </div>
       </div>
+      <div style="padding:0 14px 10px">${iplCovChips(tPlayers)}</div>
       <div class="other-team-players">`;
     if(tPlayers.length>0){
       tPlayers.forEach((p,i)=>{
@@ -1905,6 +1918,19 @@ const IPL_TEAM={"Akeal Hosein": "CSK", "Sanju Samson": "CSK", "Anshul Kamboj": "
 const IPL_TEAM_COLORS={CSK:'#f9cd05',MI:'#2f7fe0',RCB:'#e5262b',KKR:'#8d5fd3',DC:'#3b82f6',SRH:'#ff8a1f',RR:'#ff4fa3',PBKS:'#ff4d4d',GT:'#5b8aa8',LSG:'#35c2d6'};
 function iplTeam(n){return IPL_TEAM[n]||'';}
 function tTag(n){const t=IPL_TEAM[n]; if(!t) return ''; const c=IPL_TEAM_COLORS[t]||'#aaa'; return `<span class="ipl-tag" style="color:${c};border-color:${c}55;background:${c}18">${t}</span>`;}
+// ── IPL-team coverage: every squad should hold at least 1 player from each of the 10 IPL teams ──
+const IPL_TEAM_LIST=['CSK','MI','RCB','KKR','DC','SRH','RR','PBKS','GT','LSG'];
+function iplCoverage(players){
+  const counts={}; IPL_TEAM_LIST.forEach(t=>counts[t]=0);
+  (players||[]).forEach(p=>{ const t=IPL_TEAM[p]; if(t&&counts[t]!==undefined) counts[t]++; });
+  const covered=IPL_TEAM_LIST.filter(t=>counts[t]>0).length;
+  return {counts,covered,missing:IPL_TEAM_LIST.filter(t=>!counts[t])};
+}
+function iplCovChips(players){
+  const c=iplCoverage(players);
+  return `<div class="ipl-cov">${IPL_TEAM_LIST.map(t=>{const n=c.counts[t],col=IPL_TEAM_COLORS[t];return `<span class="ipl-cov-chip${n?' on':''}" title="${n} player${n!==1?'s':''} from ${t}" style="${n?`color:${col};border-color:${col}88;background:${col}1c`:''}">${t}<b>${n}</b></span>`;}).join('')}</div>`;
+}
+function iplCovColor(k){return k>=10?'var(--green)':k>=6?'var(--gold)':'var(--red)';}
 function flag(n){return FLAGS[n]||"🇮🇳";}
 
 // ── FULL BASE PRICE MAP (from original file) ──
