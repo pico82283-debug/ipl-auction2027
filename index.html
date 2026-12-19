@@ -383,6 +383,81 @@ h1{font-family:'Bebas Neue',sans-serif;font-size:clamp(32px,6vw,64px);letter-spa
   .user-badge{top:8px;right:8px;padding:5px 9px;font-size:11px;}
   #timer-num{font-size:22px;}
 }
+
+/* ═══════════ RESPONSIVE — phones, tablets, desktops ═══════════ */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{min-height:100vh;min-height:100dvh}
+img,svg,video{max-width:100%}
+button,.tab,.bid-btn,.admin-btn{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.bids-table-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+#login-screen{padding:16px;overflow-y:auto}
+.login-box{margin:auto}
+.toast{max-width:calc(100vw - 24px)}
+@media(max-width:1000px){
+  .content{padding:18px 14px}
+  .tabs{flex-wrap:nowrap;-webkit-overflow-scrolling:touch}
+  .tab{flex:0 0 auto}
+  .other-teams-grid{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+}
+@media(max-width:700px){
+  header{padding:54px 14px 16px}
+  .user-badge{top:10px;right:10px;font-size:11px}
+  .subtitle{font-size:10px;letter-spacing:2px;line-height:1.5}
+  .login-box{padding:30px 20px;border-radius:16px}
+  .login-logo{font-size:40px;letter-spacing:3px}
+  /* tabs: one swipeable row instead of 5 wrapped rows */
+  .tabs{flex-wrap:nowrap;padding:0 6px;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity}
+  .tab{flex:0 0 auto;scroll-snap-align:start;padding:12px 11px 10px;font-size:11px}
+  .content{padding:14px 10px}
+  /* iOS zooms into inputs under 16px — keep them at 16 */
+  .login-input,.admin-select,.admin-input,.team-manage-input,.wallet-adj-input,.trade-select{font-size:16px}
+  .admin-btn,.trade-btn{padding:11px 14px;min-height:42px;margin-right:4px}
+  .admin-title{font-size:22px}
+  .admin-box{padding:12px}
+  .team-manage-row{gap:6px}
+  .team-manage-input{flex:1 1 130px;min-width:0;width:auto!important;max-width:100%}
+  #default-purse-input{width:100%!important;flex:none}
+  .wallet-adj-row>select,.wallet-adj-row>input,.admin-squad-team select,.admin-squad-team input{flex:1 1 130px;min-width:0;width:auto!important;max-width:100%}
+  #team-add-row,.team-add-row{flex-wrap:wrap}
+  #teams-overview{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  #current-player-card{padding:16px 14px;border-radius:14px}
+  .auction-price-row{gap:10px}
+  .price-val.big{font-size:30px}
+  .bid-buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .bid-buttons .bid-btn{min-width:0!important;width:100%;padding:12px 8px}
+  .bid-buttons>div{grid-column:1/-1}
+  .bids-table{min-width:0}
+  .bids-table th{font-size:9px;letter-spacing:1px;padding:6px 5px}
+  .bids-table td{font-size:12px;padding:8px 5px}
+  .squad-stats{gap:16px}
+  .other-teams-grid{grid-template-columns:1fr}
+  .squad-player-chip{flex-wrap:wrap;row-gap:4px}
+  .trade-card,.trade-request-card{padding:14px}
+  .trade-player-list{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+  .set-header{gap:8px}
+  .sold-row{gap:6px}
+  .sold-overlay-label{font-size:64px;letter-spacing:4px}
+  .sold-overlay-player{font-size:28px}
+  .sold-overlay-price{font-size:20px}
+  .an-inner{padding:14px}
+  .an-tag{font-size:10px;letter-spacing:4px;margin-bottom:14px}
+  .an-flag{width:48px;height:48px;font-size:26px}
+  .an-meta{font-size:12px;letter-spacing:1.5px;line-height:1.5}
+  .an-base{padding:10px 24px}
+  .toast{left:12px;right:12px;bottom:12px;text-align:center}
+}
+@media(max-width:400px){
+  #teams-overview{grid-template-columns:1fr}
+  .player-grid{grid-template-columns:1fr}
+  .login-logo{font-size:34px}
+  h1{font-size:32px;letter-spacing:2px}
+  .tab{padding:12px 9px 10px;font-size:10px;letter-spacing:.8px}
+}
+@media(max-height:480px) and (orientation:landscape){
+  #login-screen{align-items:flex-start}
+  header{padding:44px 14px 10px}
+}
+@media(min-width:1600px){ html{font-size:17px} }
 </style>
 </head>
 <body>
@@ -635,12 +710,14 @@ h1{font-family:'Bebas Neue',sans-serif;font-size:clamp(32px,6vw,64px);letter-spa
       <!-- LIVE BIDS TABLE -->
       <div id="live-bids-section">
         <div class="section-title">📊 LIVE BIDS — ALL TEAMS</div>
+<div class="bids-table-wrap">
         <table class="bids-table">
           <thead><tr>
             <th>TEAM</th><th>CURRENT BID</th><th>WALLET</th><th>SQUAD</th><th>FOREIGN</th>
           </tr></thead>
           <tbody id="live-bids-body"></tbody>
         </table>
+        </div>
       </div>
 
 
@@ -1886,6 +1963,7 @@ function showTab(key){
   document.querySelectorAll('.category-panel').forEach(p=>p.classList.remove('active'));
   document.getElementById(`panel-${key}`).classList.add('active');
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.tab===key));
+  try{ const at=document.querySelector('.tab.active'), bar=at&&at.parentElement; if(bar) bar.scrollTo({left:at.offsetLeft-(bar.clientWidth-at.offsetWidth)/2,behavior:'smooth'}); }catch(e){}
   if(key==='myteam') renderMyTeam();
   if(key==='trade') renderTradePanel();
   if(key==='console') renderConsoleLogs();
